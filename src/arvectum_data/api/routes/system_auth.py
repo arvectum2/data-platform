@@ -131,9 +131,6 @@ def register_system_auth_routes(router: APIRouter, context: RouteContext) -> Non
                 "embedding_dimension": None,
             }
         payload["requests"] = int(service.state.request_count)
-        payload.setdefault("metrics", {})["usage_metering_errors"] = int(
-            service.state.usage_metering_errors
-        )
         payload["operations"] = {}
         for name, values in service.state.operation_metrics.items():
             samples = tuple(service.state.operation_latency_samples[name])

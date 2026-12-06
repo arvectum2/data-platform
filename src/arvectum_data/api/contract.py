@@ -8,8 +8,6 @@ CONSUMER_CONTRACT_CAPABILITIES = (
     "managed_consumer_keys",
     "connector_credentials",
     "authenticated_connectors",
-    "usage_metering",
-    "billing_invoices",
     "document_process",
     "document_ingest",
     "url_ingest",

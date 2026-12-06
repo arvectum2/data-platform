@@ -7,7 +7,6 @@ from arvectum_data.api.service import DataPlatformService
 from arvectum_data.api.async_ingest import AsyncIngestServiceMixin
 from arvectum_data.api.service_mixins import (
     AccessServiceMixin,
-    BillingServiceMixin,
     CollectionServiceMixin,
     ConnectorCredentialServiceMixin,
     ConnectorDiscoveryServiceMixin,
@@ -17,7 +16,6 @@ from arvectum_data.api.service_mixins import (
     MemorySyncServiceMixin,
     ModelReadinessServiceMixin,
     RetrievalServiceMixin,
-    UsageServiceMixin,
 )
 
 MIXIN_ROOT = Path(__file__).resolve().parents[2] / "src/arvectum_data/api/service_mixins"
@@ -28,8 +26,6 @@ EXPECTED_MIXINS = (
     ConnectorCredentialServiceMixin,
     ConnectorDiscoveryServiceMixin,
     ModelReadinessServiceMixin,
-    BillingServiceMixin,
-    UsageServiceMixin,
     CollectionServiceMixin,
     MemorySyncServiceMixin,
     RetrievalServiceMixin,
@@ -57,8 +53,6 @@ def test_domain_operations_have_one_implementing_owner():
         "discover": ConnectorDiscoveryServiceMixin,
         "ingest_discovered_resource": ConnectorDiscoveryServiceMixin,
         "model_status": ModelReadinessServiceMixin,
-        "record_usage_event": UsageServiceMixin,
-        "usage_summary": UsageServiceMixin,
     }
     for operation, owner in operation_owners.items():
         assert getattr(DataPlatformService, operation) is owner.__dict__[operation]

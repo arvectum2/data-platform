@@ -10,10 +10,6 @@ from .async_ingest import (
 from ..acquisition.security import UnsafeURL
 from .service import (
     CollectionAccessDenied,
-    InvoicePricingIncomplete,
-    InvoiceNotFound,
-    BillingCatalogNotFound,
-    BillingAssignmentNotFound,
     CollectionNotFound,
     ConnectorCredentialNotFound,
     ConsumerKeyNotFound,
@@ -43,14 +39,6 @@ def map_service_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=404, detail="consumer key not found")
     if isinstance(exc, ConnectorCredentialNotFound):
         return HTTPException(status_code=404, detail="connector credential not found")
-    if isinstance(exc, BillingCatalogNotFound):
-        return HTTPException(status_code=404, detail="billing catalog not found")
-    if isinstance(exc, BillingAssignmentNotFound):
-        return HTTPException(status_code=404, detail=str(exc))
-    if isinstance(exc, InvoiceNotFound):
-        return HTTPException(status_code=404, detail="invoice not found")
-    if isinstance(exc, InvoicePricingIncomplete):
-        return HTTPException(status_code=409, detail=str(exc))
     if isinstance(exc, CollectionAccessDenied):
         return HTTPException(status_code=403, detail="collection access denied")
     if isinstance(exc, TenantQuotaExceeded):
