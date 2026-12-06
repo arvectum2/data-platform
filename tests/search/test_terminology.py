@@ -202,3 +202,21 @@ def test_unrelated_ambiguous_alias_does_not_contaminate_explicit_candidate():
     result = match_terminology(content, (g,))
     assert len(result) == 1
     assert result[0]["terms"] == ["СТАТКОМ"]
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("АС " + " " * 231 + "давлениеX", False),
+    ("АС " + " " * 231 + "давление.", True),
+    ("АС " + " " * 232 + "давление", False),
+    ("Xдавление" + " " * 232 + "АС", False),
+    (".давление" + " " * 232 + "АС", True),
+    ("давление" + " " * 233 + "АС", False),
+    ("АС " + " " * 231 + "давление_1", False),
+    ("Xдавление" + " " * 232 + "АС; АС давление", True),
+])
+def test_proximity_window_preserves_real_word_boundaries(text, expected):
+    group = TerminologyGroup(
+        id="test-boundary", aliases=("насос", "АС"),
+        contexts=("давление",), ambiguous_aliases=("АС",),
+    )
+    assert bool(match_terminology(text, (group,))) is expected

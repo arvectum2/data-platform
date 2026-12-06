@@ -51,8 +51,9 @@ def _connect_public_socket(
 
         ip = ipaddress.ip_address(address)
         family = socket.AF_INET if ip.version == 4 else socket.AF_INET6
-        sock = socket.socket(family, socket.SOCK_STREAM)
+        sock = None
         try:
+            sock = socket.socket(family, socket.SOCK_STREAM)
             sock.settimeout(connect_timeout)
             endpoint = (
                 (address, target.port)
@@ -64,7 +65,8 @@ def _connect_public_socket(
             return sock
         except OSError as exc:
             errors.append(f"{address}:{type(exc).__name__}")
-            sock.close()
+            if sock is not None:
+                sock.close()
 
     detail = ",".join(errors) if errors else "timeout"
     raise AcquisitionError(

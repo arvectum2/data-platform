@@ -62,13 +62,20 @@ def _near_contexts(text: str, term: str, contexts: tuple[str, ...]) -> list[str]
         return []
     accepted = []
     pattern = r"(?<!\w)" + re.escape(term) + r"(?!\w)"
+    context_patterns = [
+        (ctx, re.compile(r"(?<!\w)" + re.escape(ctx) + r"(?!\w)", re.IGNORECASE))
+        for ctx in contexts
+    ]
     for match in re.finditer(pattern, text, re.IGNORECASE):
-        fragment = text[
-            max(0, match.start() - CONTEXT_NEARBY_CHARS):
-            min(len(text), match.end() + CONTEXT_NEARBY_CHARS)
-        ]
-        for ctx in contexts:
-            if ctx not in accepted and _has_term(fragment, ctx):
+        left = max(0, match.start() - CONTEXT_NEARBY_CHARS)
+        right = min(len(text), match.end() + CONTEXT_NEARBY_CHARS)
+        for ctx, context_pattern in context_patterns:
+            if ctx in accepted:
+                continue
+            # Keep the actual left boundary and one right lookahead character.
+            # A sliced window would manufacture a boundary inside a longer word.
+            nearby = context_pattern.search(text, left, min(len(text), right + 1))
+            if nearby is not None and nearby.end() <= right:
                 accepted.append(ctx)
         if len(accepted) == len(contexts):
             break

@@ -133,3 +133,40 @@ def test_public_transport_validates_redirect_before_following(monkeypatch) -> No
         "https://example.com/",
         "http://127.0.0.1/private",
     ]
+
+
+@pytest.mark.parametrize("fail_family", [socket.AF_INET, socket.AF_INET6])
+def test_socket_constructor_failure_attempts_next_address(monkeypatch, fail_family):
+    addresses = ("93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946")
+    if fail_family == socket.AF_INET6:
+        addresses = addresses[::-1]
+    attempts = []
+    def factory(family, socktype):
+        attempts.append(family)
+        if family == fail_family:
+            raise OSError("address family unavailable")
+        return FakeSocket(family)
+    monkeypatch.setattr(socket, "socket", factory)
+    connected = _connect_public_socket(
+        PublicURLResolution("https", "example.com", 443, addresses),
+        timeout_seconds=5,
+    )
+    assert len(attempts) == 2
+    assert attempts[0] == fail_family
+    assert connected.family == attempts[1]
+    assert connected.endpoint[0] == addresses[1]
+
+
+def test_all_socket_constructors_fail_as_acquisition_error(monkeypatch):
+    attempts = []
+    def factory(family, socktype):
+        attempts.append(family)
+        raise OSError("address family unavailable")
+    monkeypatch.setattr(socket, "socket", factory)
+    with pytest.raises(AcquisitionError, match="public HTTP connection failed"):
+        _connect_public_socket(
+            PublicURLResolution("https", "example.com", 443,
+                                ("93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946")),
+            timeout_seconds=5,
+        )
+    assert attempts == [socket.AF_INET, socket.AF_INET6]
