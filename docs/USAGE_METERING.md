@@ -1,3 +1,5 @@
+> Historical record of the former commercial layer. Not a current technical API contract. See [technical scope and roadmap addendum](quality/DP_TECHNICAL_SCOPE_AND_ROADMAP_ADDENDUM_2026-12-07.md).
+
 # Usage metering
 
 DP-METER-001 provides durable, content-free accounting for authenticated external consumers. It is the billing substrate for a future external Data Platform product; pricing, invoices and payment-provider integration stay outside the platform core.

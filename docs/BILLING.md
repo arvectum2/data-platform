@@ -1,3 +1,5 @@
+> Historical record of the former commercial layer. Not a current technical API contract. See [technical scope and roadmap addendum](quality/DP_TECHNICAL_SCOPE_AND_ROADMAP_ADDENDUM_2026-12-07.md).
+
 # Pricing, invoicing and payment handoff
 
 DP-BILL-001 turns durable usage metering into immutable billing artifacts without embedding commercial policy into usage history.
