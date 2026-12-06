@@ -193,7 +193,9 @@ def main():
                 "-e",
                 f"POSTGRES_DB={user}",
                 "--health-cmd",
-                f"pg_isready -U {user} -d {user}",
+                # The entrypoint starts a temporary Unix-socket-only server for init.
+                # Require TCP readiness of the final PostgreSQL process.
+                f"pg_isready -h 127.0.0.1 -U {user} -d {user}",
                 "--health-interval",
                 "1s",
                 "--health-timeout",
