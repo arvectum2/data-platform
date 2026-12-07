@@ -1,0 +1,34 @@
+{
+  "scope": "pinned checked-out source only, not actual runtime settings or customer SLA",
+  "consumers": {
+    "tender-agent": {
+      "head": "fc41e652b64ea27bda0f96a4b2e5f5967e87374e",
+      "files": {
+        "src/shared/config/settings.py": "9790478efd1f58387a322ccf6e7aaba59cd98e3c9c01f1ab9bac63c00750d98d",
+        "src/tender_research/config.py": "dc5ef31bb5bdcd3267746c8f3c530900fa28f0ec4d6cd38b7e90076a3a7d591f",
+        "src/tender_research/rag/presets.py": "31b75d9cdfb5ecb2fee350d04fe09565d278f6dec0c0341fdb77f0cbac0e1190",
+        "src/tender_research/rag/data_platform.py": "9df36597725d6d7a6e11d10d5773c9d4914a4c6cfa360b03af07d034ca4e9b2e",
+        "src/modules/knowledge_assets/presets.py": "a2740cc7a440df93649a32b7faa6274dbe068e9b90242e04b6d3bcf3adb9b639",
+        "src/modules/knowledge_assets/data_platform.py": "6153d267df8a328f22807436343dd7c740547f6acbd8d3b85f57229d57119cd6",
+        "src/shared/document_processing.py": "cb940e360db08bfc2572fb037f7aa8648d5df6d983dd18f938a3d9a9498ede18"
+      }
+    },
+    "arvectum-site": {
+      "head": "98a5c217c264d0125783a4f2e8e4fec071d8275c",
+      "files": {
+        "scripts/data-platform/client.mjs": "236a75c2bb0bba5465793e03829ce59de1773092c768606e752440f3a798faed"
+      }
+    },
+    "discount-parser": {
+      "head": "34217cbce3bbc8db3b10d115baae5142083de88a",
+      "files": {
+        "pyproject.toml": "3f02a415ada82159cf2befbde327290eedf58b224a57b7b652f54b4c4bb65e24",
+        "README.md": "68c81c351e3584ab7d350d79d5e8237e19ba767a09c05c983f19978b2d8a55a7"
+      }
+    },
+    "arvectum-os": {
+      "head": "cc12d4b88380ec0e6102edf045d5f4698f94a70c",
+      "files": {}
+    }
+  }
+}
