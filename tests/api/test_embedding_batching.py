@@ -223,3 +223,61 @@ def test_authenticated_get_exposes_numeric_batch_retry_counts_only():
     assert payload["total"]["embedding_attempts_sum"] == 4
     assert payload["by_chunk_count"]["one_to_three"]["embedding_retries_sum"] == 2
     assert "PRIVATE_ENDPOINT" not in response.text
+
+
+@pytest.mark.parametrize("status", [502, 503, 504])
+def test_real_provider_retries_loading_server_then_recovers(monkeypatch, status):
+    import urllib.error
+
+    from arvectum_data.indexing import LlamaCppEmbeddingProvider
+
+    calls = []
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return b'{"data":[{"embedding":[1,2]}]}'
+
+    def transport(request, **kwargs):
+        calls.append(request.data)
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(
+                request.full_url, status, "synthetic upstream loading", {}, None,
+            )
+        return Response()
+
+    monkeypatch.setattr("urllib.request.urlopen", transport)
+    provider = LlamaCppEmbeddingProvider(
+        model_name="synthetic", base_url="http://example.invalid/v1", dimension=2,
+    )
+    vectors, attempts = _runner(provider)._embed_texts_with_retry(["exact source chunk"])
+    assert vectors == [[1.0, 2.0]]
+    assert attempts == 2
+    assert len(calls) == 2 and calls[0] == calls[1]
+
+
+@pytest.mark.parametrize("status", [400, 404, 422, 500])
+def test_real_provider_does_not_retry_other_http_faults(monkeypatch, status):
+    import urllib.error
+
+    from arvectum_data.indexing import EmbeddingProviderError, LlamaCppEmbeddingProvider
+
+    calls = []
+
+    def transport(request, **kwargs):
+        calls.append(request.data)
+        raise urllib.error.HTTPError(request.full_url, status, "synthetic error", {}, None)
+
+    monkeypatch.setattr("urllib.request.urlopen", transport)
+    provider = LlamaCppEmbeddingProvider(
+        model_name="synthetic", base_url="http://example.invalid/v1", dimension=2,
+    )
+    with pytest.raises(EmbeddingProviderError) as caught:
+        _runner(provider)._embed_texts_with_retry(["exact source chunk"])
+    assert not isinstance(caught.value, EmbeddingServerUnavailableError)
+    assert len(calls) == 1

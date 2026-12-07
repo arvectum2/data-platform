@@ -32,6 +32,9 @@ class IngestTrace:
     embedding_retries: int = 0
     total_ms: int = 0
     status_code: int = 500
+    # Request-local only: never included in numeric_sample or returned by the API.
+    _failed_exception: Exception | None = field(default=None, repr=False, compare=False)
+    _failed_phase: str = field(default="outside_timed_phase", repr=False)
 
     def numeric_sample(self) -> dict[str, Any]:
         return {
@@ -52,6 +55,9 @@ def begin(trace: IngestTrace) -> Token[IngestTrace | None]:
 
 
 def end(token: Token[IngestTrace | None]) -> None:
+    trace = _ACTIVE.get()
+    if trace is not None:
+        trace._failed_exception = None
     _ACTIVE.reset(token)
 
 
@@ -106,8 +112,22 @@ def timed_phase(name: str) -> Iterator[None]:
     started = time.perf_counter_ns()
     try:
         yield
+    except Exception as exc:
+        # Preserve the innermost phase if the same exception propagates.
+        if trace._failed_exception is not exc:
+            trace._failed_exception = exc
+            trace._failed_phase = name
+        raise
     finally:
         trace.phases_ms[name] += max(0.0, (time.perf_counter_ns() - started) / 1_000_000)
+
+
+def failure_phase(exc: Exception) -> str:
+    """Return only the bounded phase of the exact propagating exception."""
+    trace = _ACTIVE.get()
+    if trace is not None and trace._failed_exception is exc:
+        return trace._failed_phase
+    return "outside_timed_phase"
 
 
 def timed_call(phase: str, function: Any, *args: Any, **kwargs: Any) -> Any:

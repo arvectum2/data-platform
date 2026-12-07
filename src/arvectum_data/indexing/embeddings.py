@@ -119,6 +119,12 @@ class LlamaCppEmbeddingProvider(BaseEmbeddingProvider):
             with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
                 raw = response.read().decode("utf-8")
         except urllib.error.HTTPError as exc:
+            if exc.code in (502, 503, 504):
+                # A loading/restarting server is a transient inference failure.
+                # The existing bounded batch retry can safely retry inference.
+                raise EmbeddingServerUnavailableError(
+                    "llama.cpp embedding service temporarily unavailable"
+                ) from exc
             if exc.code == 404:
                 raise EmbeddingProviderError(
                     f"llama.cpp embedding server is not available at {self.base_url}"

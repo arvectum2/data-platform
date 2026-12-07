@@ -1,6 +1,13 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import HTTPException
+from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
+from sqlalchemy.exc import TimeoutError as DatabaseTimeoutError
+
+from ..indexing import EmbeddingServerUnavailableError
+from .ingest_observability import failure_phase
 from .async_ingest import (
     IngestFeatureDisabled,
     IngestJobNotFound,
@@ -20,6 +27,34 @@ from .service import (
     PlatformNotConfigured,
     TenantQuotaExceeded,
 )
+
+
+logger = logging.getLogger(__name__)
+
+
+def internal_error_category(exc: Exception) -> str:
+    """Bounded diagnostic labels only; never format an exception or its type."""
+    if isinstance(exc, EmbeddingServerUnavailableError):
+        return "embedding_unavailable"
+    if isinstance(exc, IntegrityError):
+        return "database_integrity"
+    if isinstance(exc, OperationalError):
+        return "database_operational"
+    if isinstance(exc, DatabaseTimeoutError):
+        return "database_timeout"
+    if isinstance(exc, DBAPIError):
+        return "database_driver"
+    if isinstance(exc, TimeoutError):
+        return "timeout"
+    if isinstance(exc, MemoryError):
+        return "memory"
+    if isinstance(exc, OSError):
+        return "io_failure"
+    if isinstance(exc, TypeError):
+        return "type_error"
+    if isinstance(exc, RuntimeError):
+        return "runtime_error"
+    return "other"
 
 
 def map_service_error(exc: Exception) -> HTTPException:
@@ -51,4 +86,20 @@ def map_service_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=404, detail="entity not found")
     if isinstance(exc, (EmbeddingContractMismatch, UnsafeURL, ValueError)):
         return HTTPException(status_code=400, detail=str(exc))
+    logger.error(
+        "dp_unhandled_service_error phase=%s category=%s",
+        failure_phase(exc),
+        internal_error_category(exc),
+        exc_info=False,
+    )
     return HTTPException(status_code=500, detail="internal data platform error")
+
+
+def map_document_ingest_error(exc: EmbeddingServerUnavailableError) -> HTTPException:
+    """Retryable dependency outage, not an unknown internal document-ingest fault."""
+    logger.warning(
+        "dp_document_ingest_unavailable phase=%s category=embedding_unavailable",
+        failure_phase(exc),
+        exc_info=False,
+    )
+    return HTTPException(status_code=503, detail="embedding service temporarily unavailable")
