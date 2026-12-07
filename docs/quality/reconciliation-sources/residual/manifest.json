@@ -1,0 +1,54 @@
+{
+  "base_main": "2db41e7c3ad576b0c1ebb02be1005d9aca683529",
+  "source_tree": "f006a984f261306078ac27e7440c90186f6cc83f",
+  "rows": [
+    {
+      "ref": "refs/heads/docs/roadmap-next-benchmark",
+      "sha": "5d0289e3b481be633d985e9d636c2ca853883e69",
+      "base": "def9efa583f4b8ac4591e83bd41e7266dc64e01d",
+      "decision": "HOLD_SOURCE",
+      "reason": "Current benchmarks cover multi-hop, faithfulness, OCR and hard rerank comparisons. Preserve explicit weak-overlap, morphology, conflicting revisions, escalation-rate and immutable failing-gold requirements for larger frozen RU corpus.",
+      "source_patch": "docs--roadmap-next-benchmark.patch",
+      "residual_paths": [
+        "docs/ROADMAP.md"
+      ],
+      "sha256": "701cfc354fdec177b2130cfa4b96f7d9b4ea46e5ab96117284015070c5fa6b18",
+      "disposition": "Preserve exact source; technical follow-up open, archive-only branch disposition proposed after reviewed repository integration."
+    },
+    {
+      "ref": "refs/heads/feature/dp-isolated-e2e-vlm-20261013",
+      "sha": "96b38e27c876910a1f93cf38c89809605994897f",
+      "base": "c46a3e314d0c9e6784d311a1a16f58223ea688bc",
+      "decision": "HOLD_SOURCE",
+      "reason": "Old harness executes in existing PostgreSQL container, unsuitable for current safe isolation. Disposable CI covers technical lifecycle; preserve full 8094 isolated persistence/VLM acceptance criteria, no script execution.",
+      "source_patch": "feature--dp-isolated-e2e-vlm-20261013.patch",
+      "residual_paths": [
+        "scripts/ops/isolated_dp_e2e.py"
+      ],
+      "sha256": "b38a4cbb6243baace2d6160854551109eceeca6422e39df0d6b2d0596fd7ceea",
+      "disposition": "Preserve exact source; technical follow-up open, archive-only branch disposition proposed after reviewed repository integration."
+    },
+    {
+      "ref": "refs/heads/feature/dp-mode-budgets",
+      "sha": "867aafe80cd4c5c751ad3d38a2606c4212e4fa52",
+      "base": "034cb769919e1a715b82112e0e4d11848602ba5b",
+      "decision": "HOLD_TECHNICAL",
+      "reason": "Technical latency/model-call budgets exist with changed thresholds; historical per-mode memory ceilings and p95 evaluation remain distinct requirements. Preserve source and assess resource gates; do not restore old limits or monetary billing.",
+      "source_patch": "feature--dp-mode-budgets.patch",
+      "residual_paths": [
+        "docs/EXECUTION_MODES.md",
+        "docs/ROADMAP.md",
+        "src/arvectum_data/api/schemas.py",
+        "src/arvectum_data/evaluation/__init__.py",
+        "src/arvectum_data/evaluation/mode_budgets.py",
+        "src/arvectum_data/modes.py",
+        "tests/evaluation/test_mode_budgets.py"
+      ],
+      "sha256": "5d9da0da9cb07c8be2f59e070bf774442c87e7cd0c1aed4c8af481166a38ade3",
+      "disposition": "Preserve exact source; technical follow-up open, archive-only branch disposition proposed after reviewed repository integration."
+    }
+  ],
+  "native_rows": 27,
+  "native_disposition_sha256": "9793031deba6c6578e9a6a0a75946e5d29b941d43772272d5a3373d19b806893",
+  "scope": "Proposed archival source conservation only; no technical acceptance or source closures."
+}

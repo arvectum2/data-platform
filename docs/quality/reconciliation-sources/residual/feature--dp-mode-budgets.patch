@@ -1,0 +1,281 @@
+diff --git a/docs/EXECUTION_MODES.md b/docs/EXECUTION_MODES.md
+index d3f6b76..9ee6f23 100644
+--- a/docs/EXECUTION_MODES.md
++++ b/docs/EXECUTION_MODES.md
+@@ -72,3 +72,18 @@ Provider/model identity is included where available. Metadata is deliberately
+ limited to safe counters such as call count, candidate limit, variant count and
+ returned-hit count. Query text, document text, URLs, API keys and exception
+ messages are not copied into diagnostics.
++
++## Operational budgets
++
++The mode envelopes expose explicit operational budgets through GET /v1/modes:
++
++| Mode | p95 latency budget | Model-call budget | Physical-footprint ceiling |
++| --- | ---: | ---: | ---: |
++| FAST | 250 ms | 0 | 4 GiB |
++| STANDARD | 750 ms | 1 | 14 GiB |
++| DEEP | 5 s | 2 | 14 GiB |
++| RESEARCH | 20 s | 3 | 16 GiB |
++
++These are promotion/SLO ceilings, not claims that every optional stage currently meets them. FAST is grounded in the measured production-v3 retrieval p95 of about 128.5 ms and the API+embedding runtime footprint of about 1.9 GB. STANDARD reuses the rerank promotion ceiling of at most 3x deterministic hybrid p95. The current local Gemma reranker exceeds that latency budget, so it remains opt-in and fails promotion. DEEP allows a wider bounded envelope for query expansion plus reranking, while RESEARCH accommodates local grounded synthesis (about 15.1 s measured p95) and governed discovery.
++
++Model-call count is the provider-neutral cost budget. Monetary price is not hard-coded because local models have no per-call API charge and remote provider pricing varies by deployment policy. Remote/local provider selection remains governed separately by DP-MODEL-001.
+diff --git a/docs/ROADMAP.md b/docs/ROADMAP.md
+index 9a8f1af..d6375af 100644
+--- a/docs/ROADMAP.md
++++ b/docs/ROADMAP.md
+@@ -344,12 +344,14 @@ Expose a product-neutral execution-depth abstraction so consumers can request an
+ - [x] STANDARD: hybrid retrieval plus bounded reranking when enabled;
+ - [x] DEEP: bounded query expansion + multi-pass retrieval + reranking + optional reasoning;
+ - [x] RESEARCH: discovery + acquisition + iterative retrieval + contradiction checks + evidence-grounded synthesis;
+-- [ ] define latency/cost/resource budgets for every mode;
++- [x] define latency/cost/resource budgets for every mode;
+ - [x] make every mode degrade safely when optional model roles are unavailable;
+ - [x] expose executed stages, providers and timings in diagnostics without leaking sensitive content;
+ - [x] allow consumers to override individual stages only within platform safety/resource bounds.
+ 
+-The mode name describes pipeline depth, not a specific model. Consumers therefore remain portable across local and remote provider choices.\n\nFirst implementation (2026-10-06): execution_mode is optional and therefore backward-compatible with the existing 1.x request contract. FAST forbids automatic model-backed search stages; STANDARD permits only explicit rerank up to 20 candidates; DEEP permits explicit expansion up to four variants plus rerank up to 20 candidates; RESEARCH is route-scoped to the existing governed research workflow. /v1/modes exposes these capability ceilings and degradation semantics. Failed rerank/query-expansion promotion benchmarks remain respected: modes never auto-enable those stages. Latency/cost budgets remain open. Search execution diagnostics now expose safe per-stage status/timing plus provider/model identity without query, document, URL, secret or exception-message content.
++The mode name describes pipeline depth, not a specific model. Consumers therefore remain portable across local and remote provider choices.
++
++Mode-budget increment (2026-10-06): FAST/STANDARD/DEEP/RESEARCH now expose provider-neutral p95 latency, model-call and physical-footprint budgets through `/v1/modes`. Budgets are 250 ms / 0 calls / 4 GiB, 750 ms / 1 call / 14 GiB, 5 s / 2 calls / 14 GiB and 20 s / 3 calls / 16 GiB respectively. FAST is grounded in the measured ~128.5 ms retrieval p95; RESEARCH covers the measured ~15.1 s local synthesis p95. The current local LLM reranker still fails STANDARD latency promotion. Model-call count is the cost proxy because monetary provider pricing is deployment-specific.\n\nFirst implementation (2026-10-06): execution_mode is optional and therefore backward-compatible with the existing 1.x request contract. FAST forbids automatic model-backed search stages; STANDARD permits only explicit rerank up to 20 candidates; DEEP permits explicit expansion up to four variants plus rerank up to 20 candidates; RESEARCH is route-scoped to the existing governed research workflow. /v1/modes exposes these capability ceilings and degradation semantics. Failed rerank/query-expansion promotion benchmarks remain respected: modes never auto-enable those stages. Latency/cost budgets remain open. Search execution diagnostics now expose safe per-stage status/timing plus provider/model identity without query, document, URL, secret or exception-message content.
+ 
+ ### DP-MODEL-001 — optional local/remote model provider layer
+ 
+diff --git a/src/arvectum_data/api/schemas.py b/src/arvectum_data/api/schemas.py
+index f78aab0..d0f91b1 100644
+--- a/src/arvectum_data/api/schemas.py
++++ b/src/arvectum_data/api/schemas.py
+@@ -285,6 +285,9 @@ class ExecutionModeProfileResponse(BaseModel):
+     max_rerank_candidates: int
+     max_discovery_sources: int
+     max_evidence_items: int
++    p95_latency_budget_ms: int
++    max_model_calls: int
++    max_physical_footprint_bytes: int
+     degradation: str
+ 
+ 
+diff --git a/src/arvectum_data/evaluation/__init__.py b/src/arvectum_data/evaluation/__init__.py
+index 6af760d..8cd3246 100644
+--- a/src/arvectum_data/evaluation/__init__.py
++++ b/src/arvectum_data/evaluation/__init__.py
+@@ -18,6 +18,7 @@ from .corpus import (
+     validate_corpus_manifest,
+ )
+ from .metrics import character_error_rate, ndcg_at_k, set_precision_recall, word_error_rate
++from .mode_budgets import ModeBudgetObservation, ModeBudgetResult, evaluate_mode_budget
+ from .facts import (
+     FactCase,
+     FactCaseResult,
+@@ -105,6 +106,8 @@ __all__ = [
+     "FactSuite",
+     "FactSummary",
+     "HttpSearchRunner",
++    "ModeBudgetObservation",
++    "ModeBudgetResult",
+     "PostgresAdversarialRunner",
+     "PostgresFactRunner",
+     "PostgresMultiHopRunner",
+@@ -134,6 +137,7 @@ __all__ = [
+     "evaluate_case",
+     "evaluate_corpus",
+     "evaluate_fact_chunking",
++    "evaluate_mode_budget",
+     "evaluate_private_runtime",
+     "build_local_provider",
+     "evaluate_faithfulness_suite",
+diff --git a/src/arvectum_data/evaluation/mode_budgets.py b/src/arvectum_data/evaluation/mode_budgets.py
+new file mode 100644
+index 0000000..c618881
+--- /dev/null
++++ b/src/arvectum_data/evaluation/mode_budgets.py
+@@ -0,0 +1,70 @@
++from __future__ import annotations
++
++from dataclasses import dataclass
++from typing import Any
++
++from ..modes import ExecutionMode, mode_profile
++
++
++@dataclass(frozen=True, slots=True)
++class ModeBudgetObservation:
++    mode: ExecutionMode
++    p95_latency_ms: float
++    model_calls: int
++    physical_footprint_bytes: int
++    network_discovery_used: bool = False
++
++
++@dataclass(frozen=True, slots=True)
++class ModeBudgetResult:
++    mode: ExecutionMode
++    passed: bool
++    latency_passed: bool
++    model_calls_passed: bool
++    footprint_passed: bool
++    network_passed: bool
++
++    def to_dict(self) -> dict[str, Any]:
++        profile = mode_profile(self.mode)
++        return {
++            "mode": self.mode.value,
++            "passed": self.passed,
++            "checks": {
++                "latency_passed": self.latency_passed,
++                "model_calls_passed": self.model_calls_passed,
++                "footprint_passed": self.footprint_passed,
++                "network_passed": self.network_passed,
++            },
++            "budgets": {
++                "p95_latency_budget_ms": profile.p95_latency_budget_ms,
++                "max_model_calls": profile.max_model_calls,
++                "max_physical_footprint_bytes": profile.max_physical_footprint_bytes,
++                "network_discovery": profile.network_discovery,
++            },
++        }
++
++
++def evaluate_mode_budget(observation: ModeBudgetObservation) -> ModeBudgetResult:
++    profile = mode_profile(observation.mode)
++    latency_passed = observation.p95_latency_ms <= profile.p95_latency_budget_ms
++    model_calls_passed = observation.model_calls <= profile.max_model_calls
++    footprint_passed = (
++        observation.physical_footprint_bytes
++        <= profile.max_physical_footprint_bytes
++    )
++    network_passed = (
++        profile.network_discovery or not observation.network_discovery_used
++    )
++    return ModeBudgetResult(
++        mode=observation.mode,
++        passed=(
++            latency_passed
++            and model_calls_passed
++            and footprint_passed
++            and network_passed
++        ),
++        latency_passed=latency_passed,
++        model_calls_passed=model_calls_passed,
++        footprint_passed=footprint_passed,
++        network_passed=network_passed,
++    )
+diff --git a/src/arvectum_data/modes.py b/src/arvectum_data/modes.py
+index a80409a..81a8c9c 100644
+--- a/src/arvectum_data/modes.py
++++ b/src/arvectum_data/modes.py
+@@ -24,6 +24,9 @@ class ModeProfile:
+     max_rerank_candidates: int
+     max_discovery_sources: int
+     max_evidence_items: int
++    p95_latency_budget_ms: int
++    max_model_calls: int
++    max_physical_footprint_bytes: int
+     degradation: str
+ 
+     def to_dict(self) -> dict[str, Any]:
+@@ -46,6 +49,9 @@ MODE_PROFILES: dict[ExecutionMode, ModeProfile] = {
+         max_rerank_candidates=0,
+         max_discovery_sources=0,
+         max_evidence_items=100,
++        p95_latency_budget_ms=250,
++        max_model_calls=0,
++        max_physical_footprint_bytes=4 * 1024**3,
+         degradation="lexical-only remains available when embeddings are unavailable",
+     ),
+     ExecutionMode.STANDARD: ModeProfile(
+@@ -59,6 +65,9 @@ MODE_PROFILES: dict[ExecutionMode, ModeProfile] = {
+         max_rerank_candidates=20,
+         max_discovery_sources=0,
+         max_evidence_items=100,
++        p95_latency_budget_ms=750,
++        max_model_calls=1,
++        max_physical_footprint_bytes=14 * 1024**3,
+         degradation="rerank fails open to deterministic hybrid ordering",
+     ),
+     ExecutionMode.DEEP: ModeProfile(
+@@ -72,6 +81,9 @@ MODE_PROFILES: dict[ExecutionMode, ModeProfile] = {
+         max_rerank_candidates=20,
+         max_discovery_sources=0,
+         max_evidence_items=100,
++        p95_latency_budget_ms=5000,
++        max_model_calls=2,
++        max_physical_footprint_bytes=14 * 1024**3,
+         degradation="optional expansion/rerank fail open to deterministic retrieval",
+     ),
+     ExecutionMode.RESEARCH: ModeProfile(
+@@ -91,6 +103,9 @@ MODE_PROFILES: dict[ExecutionMode, ModeProfile] = {
+         max_rerank_candidates=50,
+         max_discovery_sources=25,
+         max_evidence_items=50,
++        p95_latency_budget_ms=20000,
++        max_model_calls=3,
++        max_physical_footprint_bytes=16 * 1024**3,
+         degradation="reasoning failure returns evidence with explicit abstention",
+     ),
+ }
+diff --git a/tests/evaluation/test_mode_budgets.py b/tests/evaluation/test_mode_budgets.py
+new file mode 100644
+index 0000000..e62dbd7
+--- /dev/null
++++ b/tests/evaluation/test_mode_budgets.py
+@@ -0,0 +1,58 @@
++from arvectum_data.evaluation.mode_budgets import (
++    ModeBudgetObservation,
++    evaluate_mode_budget,
++)
++from arvectum_data.modes import ExecutionMode, mode_profile
++
++
++def test_mode_profiles_expose_operational_budgets() -> None:
++    fast = mode_profile(ExecutionMode.FAST)
++    standard = mode_profile(ExecutionMode.STANDARD)
++    deep = mode_profile(ExecutionMode.DEEP)
++    research = mode_profile(ExecutionMode.RESEARCH)
++
++    assert fast.p95_latency_budget_ms == 250
++    assert standard.p95_latency_budget_ms == 750
++    assert deep.p95_latency_budget_ms == 5000
++    assert research.p95_latency_budget_ms == 20000
++    assert fast.max_model_calls == 0
++    assert research.max_model_calls == 3
++
++
++def test_fast_budget_accepts_measured_core_retrieval() -> None:
++    result = evaluate_mode_budget(
++        ModeBudgetObservation(
++            mode=ExecutionMode.FAST,
++            p95_latency_ms=128.5,
++            model_calls=0,
++            physical_footprint_bytes=2_000_000_000,
++        )
++    )
++    assert result.passed is True
++
++
++def test_standard_rejects_current_local_llm_rerank_latency() -> None:
++    result = evaluate_mode_budget(
++        ModeBudgetObservation(
++            mode=ExecutionMode.STANDARD,
++            p95_latency_ms=5000.0,
++            model_calls=1,
++            physical_footprint_bytes=12_000_000_000,
++        )
++    )
++    assert result.passed is False
++    assert result.latency_passed is False
++
++
++def test_non_research_modes_reject_network_discovery() -> None:
++    result = evaluate_mode_budget(
++        ModeBudgetObservation(
++            mode=ExecutionMode.DEEP,
++            p95_latency_ms=1000.0,
++            model_calls=1,
++            physical_footprint_bytes=12_000_000_000,
++            network_discovery_used=True,
++        )
++    )
++    assert result.passed is False
++    assert result.network_passed is False
