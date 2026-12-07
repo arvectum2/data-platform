@@ -1251,3 +1251,35 @@ def test_slow_upload_does_not_block_health(route, method):
             assert result.status_code == 200
 
     asyncio.run(scenario())
+
+
+def test_technical_boundary_no_commercial_routes_or_ledger_writes():
+    class Spy(FakePlatformService):
+        ledger_calls = 0
+
+        def record_usage_event(self, **kwargs):
+            self.ledger_calls += 1
+
+    spy = Spy()
+    api = create_app(
+        Settings(_env_file=None, environment="test", log_level="WARNING",
+                 internal_api_key="secret",
+                 consumer_api_keys={"technical": "consumer-secret"}),
+        platform_service=spy,
+    )
+    with TestClient(api) as client:
+        headers = {"X-Arvectum-Key": "secret"}
+        consumer = {"X-Arvectum-Consumer": "technical",
+                    "X-Arvectum-Consumer-Key": "consumer-secret"}
+        contract = client.get("/v1/contract", headers=headers).json()
+        assert not {"billing_invoices", "usage_metering"} & set(contract["capabilities"])
+        payload = {"query": "needle", "collections": ["one", "two"], "mode": "hybrid"}
+        assert client.post("/v1/search", headers=headers, json=payload).status_code == 403
+        assert client.post("/v1/search", headers=consumer, json=payload).status_code == 200
+        assert client.get("/v1/billing/catalogs", headers=headers).status_code == 404
+        assert client.get("/v1/usage/summary", headers=headers).status_code == 404
+        status = client.get("/v1/status", headers=headers).json()
+        assert status["operations"]["search"]["requests"] == 2
+        assert status["operations"]["search"]["errors"] == 1
+        assert "usage_metering_errors" not in status["metrics"]
+        assert spy.ledger_calls == 0

@@ -1,0 +1,17 @@
+# Data Platform technical scope and roadmap reconciliation
+Status: proposed implementation and source disposition; not production acceptance.
+Base main 86a2aeb07e15f0d021d98c1f1052344cad934aef. PR141 merged, exact tree 9c6099bb4e5a66cacb4d56382fd910758ed04fb6; independent bounded CODE GO A/B/C/D, 46/46 probes; main CI 47709139211 PASS. Issues #133/#137 remain open.
+
+## Authority and conservation
+Owner decision: technical-only Data Platform, all commercial responsibilities outside the platform. See [decision record](reconciliation-sources/owner-technical-boundary.md). Preserve technical quotas, ACL, performance/resource limits, request diagnostics, API and SDK. Exclude tariffs, invoices, subscriptions, payment providers and billable accounting. This change removes commercial runtime routes and services; historical migration chain and legacy database metadata remain for compatibility, not active commerce. No data deletion, merchant activation, deployment or claim of production SLO acceptance.
+
+## PR77 disposition
+Original 555d676e55277a3d94127925d511241cb99403c4; [complete original patch](reconciliation-sources/pr-77.patch).
+Historical pilot-ready assertions are not current acceptance. Preserve the native Roadmap and its IDs unchanged: DP-BENCH-002, DP-MODES-001, DP-MODEL-001, DP-OCR-001, DP-RERANK-001, DP-QE-001, DP-STRUCT-001, DP-ANSWER-001, DP-RESEARCH-001, DP-GRAPH-002, DP-SYNC-001, DP-MEM-001, DP-CRED-001 and DP-CRAWL-002 retain their original evidence/status, no new closure. Private GitHub live tenant-owned credential gate and DP-INT-002 real-data Arvectum OS gate remain open; synthetic evidence cannot close them. DP-METER-001, DP-BILL-001 and live YooKassa gate: historical evidence preserved, future scope excluded by owner decision; not marked newly completed. Distributed crawling remains measured-throughput-gated.
+
+## PR78 disposition
+Original 94d985f3ce498efcdb20c6c5a04aff015794ef64; [complete original patch](reconciliation-sources/pr-78.patch).
+DP-MODEL-REFRESH-001 remains deferred, benchmark-driven and after core technical product acceptance. Preserve incumbent stack and frozen Russian corpus; all challenger families and cases in source patch remain historical candidate requirements subject to later reviewed evidence. In particular retain Qwen3-VL-2B-Instruct evaluation, periodic review of major releases, batched controlled bake-offs, incumbent/benchmark retention for rollback and comparison, and evidence-backed promotion/rejection ledger. Require retrieval/extraction quality, Russian quality, latency p50/p95, RAM, throughput/concurrency, local/private compatibility, license suitability and migration/reindex cost. Preserve exact identifiers, morphology, weak lexical overlap, procurement/legal clauses, negation, contradictions, tables/layout, grounding, abstention and citations. No model activation or download authorized.
+
+## Compatibility and acceptance
+Exact route manifest: 10 commercial paths / 12 methods removed; 48 technical paths unchanged. No billing writes from technical requests. Consumer SDK major version remains unchanged in this draft for technical compatibility only; deliberate commercial API retirement/version and cutover decision remains open, no silent rollout. Legacy migrations unchanged; isolated clean and upgrade integration and independent review required. Native source checker remains unchanged; this addendum records proposed owner-directed dispositions without rewriting pinned sources or claiming roadmap completion.

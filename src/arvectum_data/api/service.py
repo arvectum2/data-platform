@@ -1,15 +1,10 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Mapping
 
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..acquisition import AcquisitionEngine
-from ..billing import (
-    ManualPaymentProvider,
-    PaymentProvider,
-)
 from ..documents import TesseractOCRProvider
 from ..connectors import (
     ConnectorRegistry,
@@ -36,8 +31,6 @@ from .async_ingest import AsyncIngestServiceMixin
 from .embedding_reuse import EmbeddingReuseCache
 
 from .service_support import (
-    BillingAssignmentNotFound,
-    BillingCatalogNotFound,
     CollectionAccessDenied,
     CollectionNotFound,
     ConnectorCredentialNotFound,
@@ -45,8 +38,6 @@ from .service_support import (
     EmbeddingContractMismatch,
     EntityNotFound,
     IndexJobNotFound,
-    InvoiceNotFound,
-    InvoicePricingIncomplete,
     MemoryNotFound,
     PlatformNotConfigured,
     TenantQuotaExceeded,
@@ -60,8 +51,6 @@ from .service_mixins import (
     ConnectorCredentialServiceMixin,
     ConnectorDiscoveryServiceMixin,
     ModelReadinessServiceMixin,
-    UsageServiceMixin,
-    BillingServiceMixin,
     CollectionServiceMixin,
     ExtractionServiceMixin,
     GraphServiceMixin,
@@ -77,8 +66,6 @@ class DataPlatformService(
     ConnectorCredentialServiceMixin,
     ConnectorDiscoveryServiceMixin,
     ModelReadinessServiceMixin,
-    BillingServiceMixin,
-    UsageServiceMixin,
     CollectionServiceMixin,
     MemorySyncServiceMixin,
     RetrievalServiceMixin,
@@ -94,16 +81,11 @@ class DataPlatformService(
         acquisition: AcquisitionEngine | None = None,
         connector_registry: ConnectorRegistry | None = None,
         model_router: ModelRouter | None = None,
-        payment_providers: Mapping[str, PaymentProvider] | None = None,
     ) -> None:
         self.settings = settings
         self.acquisition = acquisition
         self.connector_registry = connector_registry or self._default_connector_registry()
         self.model_router = model_router or self._build_model_router(settings)
-        self.payment_providers: dict[str, PaymentProvider] = {
-            ManualPaymentProvider.name: ManualPaymentProvider(),
-            **dict(payment_providers or {}),
-        }
         self._cross_encoder_scorer = None
         self._cross_encoder_lock = threading.Lock()
         if settings.ocr_provider == "disabled":
@@ -171,8 +153,6 @@ class DataPlatformService(
 
 
 __all__ = [
-    "BillingAssignmentNotFound",
-    "BillingCatalogNotFound",
     "CollectionAccessDenied",
     "CollectionNotFound",
     "ConnectorCredentialNotFound",
@@ -181,8 +161,6 @@ __all__ = [
     "EmbeddingContractMismatch",
     "EntityNotFound",
     "IndexJobNotFound",
-    "InvoiceNotFound",
-    "InvoicePricingIncomplete",
     "MemoryNotFound",
     "PlatformNotConfigured",
     "TenantQuotaExceeded",

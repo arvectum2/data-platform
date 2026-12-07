@@ -41,22 +41,6 @@ class ConnectorCredentialNotFound(LookupError):
     pass
 
 
-class BillingCatalogNotFound(LookupError):
-    pass
-
-
-class BillingAssignmentNotFound(LookupError):
-    pass
-
-
-class InvoiceNotFound(LookupError):
-    pass
-
-
-class InvoicePricingIncomplete(ValueError):
-    pass
-
-
 class MemoryNotFound(LookupError):
     pass
 

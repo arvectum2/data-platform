@@ -16,16 +16,14 @@ from fastapi import (
     Request,
 )
 import uvicorn
-from starlette.concurrency import run_in_threadpool
 
 from ..observability import configure_logging
 from .config import Settings
 from .ingest_observability import IngestTrace, begin, end
-from .operation_metrics import operation_name, usage_operation_name
+from .operation_metrics import operation_name
 from .errors import map_service_error
 from .routes import (
     RouteContext,
-    register_billing_usage_routes,
     register_collections_ingest_routes,
     register_index_graph_feedback_routes,
     register_research_memory_sync_extract_routes,
@@ -60,7 +58,6 @@ def create_app(
         platform_service if platform_service is not None else DataPlatformService(resolved)
     )
     service.state.request_count = 0
-    service.state.usage_metering_errors = 0
     service.state.ingest_phase_samples = deque(maxlen=256)
     service.state.search_phase_samples = deque(maxlen=256)
     service.state.ingest_active_requests = 0
@@ -114,37 +111,6 @@ def create_app(
                 metric["total_ms"] += duration_ms
                 metric["max_ms"] = max(metric["max_ms"], duration_ms)
                 service.state.operation_latency_samples[operation].append(duration_ms)
-
-            usage_operation = usage_operation_name(request.method, request.url.path)
-            consumer_id = request.headers.get("X-Arvectum-Consumer", "").strip()
-            consumer_key = request.headers.get("X-Arvectum-Consumer-Key", "").strip()
-            if (
-                usage_operation is not None
-                and consumer_id
-                and consumer_key
-                and status_code not in {401, 403}
-            ):
-                platform = service.state.platform_service
-                if hasattr(platform, "record_usage_event"):
-                    raw_length = request.headers.get("content-length", "").strip()
-                    request_bytes = None
-                    if raw_length:
-                        try:
-                            request_bytes = max(0, int(raw_length))
-                        except ValueError:
-                            request_bytes = None
-                    try:
-                        await run_in_threadpool(
-                            platform.record_usage_event,
-                            consumer_id=consumer_id,
-                            operation=usage_operation,
-                            request_id=request_id,
-                            status_code=status_code,
-                            duration_ms=duration_ms,
-                            request_bytes=request_bytes,
-                        )
-                    except Exception:
-                        service.state.usage_metering_errors += 1
 
     @service.get("/health", tags=["system"])
     def health() -> dict[str, str]:
@@ -231,7 +197,6 @@ def create_app(
         map_service_error=map_service_error,
     )
     register_system_auth_routes(router, route_context)
-    register_billing_usage_routes(router, route_context)
     register_collections_ingest_routes(router, route_context)
     register_search_connector_routes(router, route_context)
     register_index_graph_feedback_routes(router, route_context)
