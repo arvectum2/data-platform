@@ -72,6 +72,7 @@ sources / URLs / APIs / files
 - [Migration roadmap](docs/ROADMAP.md)
 - [Connector SDK](docs/CONNECTORS.md)
 - [Mac mini runtime](docs/RUNTIME_MACMINI.md)
+- [Repository lifecycle and release boundaries](docs/REPOSITORY_LIFECYCLE.md)
 - [Retrieval evaluation](docs/EVALUATION.md)
 - [ADR-0001: platform boundary and migration strategy](docs/adr/0001-platform-boundary.md)
 
