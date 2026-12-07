@@ -1,0 +1,407 @@
+{
+  "main": "f04ed023e22b631ac68d80779da700d2bd0f32f6",
+  "source_hashes": {
+    "docs/ROADMAP.md": "4d669ef90eb2a3f51a224ff583713a4c076a3462a468bd965e7afe170ca656c1",
+    "docs/SUPPORTABILITY.md": "62d2b64dc5fe0be8b42297d2d2bd1f1701a016325658e9fa2a5408894c44702e",
+    "src/arvectum_data/supportability.py": "ef09779456eb6a4b92d45f63134a1f9af731b634206e7fb76c8dad4d4d6ed894",
+    "docs/INGEST_SLO_POLICY_REVIEW_20261123.md": "9812a674bcd3d43c1e4bce8e36cd959a17b509a7a1e1b0c1ad082cb1e4f2a6a4",
+    "docs/INGEST_SLO_SHARED_QWEN_STAGE_20261123.md": "fc9fe455d8e96880c4bdcfcbba0547ffec7cfd357fcadbceb5201c23ed158aa5",
+    "docs/ASYNC_INGEST_CANDIDATE_20261123.md": "5b530e28441cfb3384ce3eb2e1e925f6addf224441042111d8528b716f7fcf97",
+    "docs/SEARCH_SLO_COHORT_OBSERVABILITY_2026-11-24.md": "6363bbf7b89ac3d7c2cf899cdd0974d1ac895c5d3d8e85655cb27a0c6d00050e",
+    "docs/MODERNIZATION_ROADMAP_PROPOSAL_20261123.md": "ce9417a610946bbb11a9706504967932e36a850305139940059ca5a2ed0a21f1",
+    "docs/quality/DP_TECHNICAL_SCOPE_AND_ROADMAP_ADDENDUM_2026-12-07.md": "582e073d4f19e8f7b0773686934f9edbc8f4978ae0cfdf95a0a4a8b7850995d0",
+    "docs/quality/DP_REPOSITORY_AUDIT_RESIDUAL_DISPOSITION_2026-12-07.md": "447ae588773e14c9eac02fa6d09bced8c4016b6b953a3c269e64131656750ec5",
+    "docs/quality/reconciliation-sources/residual/native-source-disposition.json": "9793031deba6c6578e9a6a0a75946e5d29b941d43772272d5a3373d19b806893",
+    "specs/001-consumer-roadmap-traceability/native-roadmap-review.json": "2eb7bace840d88d9a82b43e7343d276ca31fcb378dcba5197ef02d247c1b120b"
+  },
+  "source_counts": {
+    "open": 14,
+    "conditional": 10,
+    "excluded_proposed": 2,
+    "split_proposed": 1
+  },
+  "native_rows": [
+    {
+      "id": "DP-0238",
+      "line": 238,
+      "source_text": "- [ ] run acceptance on the first real production KnowledgeAssetRecord set.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "DP-INT-002",
+      "proposal": "open",
+      "unblock_or_acceptance": "First nonempty real KnowledgeAssetRecord set, authorized tenant-scoped acceptance.",
+      "evidence_refs": [],
+      "proposed_workstream": "D06"
+    },
+    {
+      "id": "DP-0295",
+      "line": 295,
+      "source_text": "- [ ] DP-INT-002: close real-data production acceptance on the first non-empty KnowledgeAssetRecord set.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "DP-INT-002",
+      "proposal": "open",
+      "unblock_or_acceptance": "First nonempty real KnowledgeAssetRecord set, authorized tenant-scoped acceptance.",
+      "evidence_refs": [],
+      "proposed_workstream": "D06"
+    },
+    {
+      "id": "DP-0520",
+      "line": 520,
+      "source_text": "- [ ] durable crawl queue;",
+      "native_disposition": "conditional_or_deferred",
+      "native_review_state": "unverified",
+      "group": "distributed-crawl",
+      "proposal": "conditional",
+      "unblock_or_acceptance": "Historical 1.66x single-node speedup. Activate durable queue, host-limited workers, dedupe/leases and resume only on measured unmet real crawl/refresh SLO.",
+      "evidence_refs": [
+        "crawl"
+      ],
+      "proposed_workstream": "D08"
+    },
+    {
+      "id": "DP-0521",
+      "line": 521,
+      "source_text": "- [ ] distributed workers with host-level rate limits;",
+      "native_disposition": "conditional_or_deferred",
+      "native_review_state": "unverified",
+      "group": "distributed-crawl",
+      "proposal": "conditional",
+      "unblock_or_acceptance": "Historical 1.66x single-node speedup. Activate durable queue, host-limited workers, dedupe/leases and resume only on measured unmet real crawl/refresh SLO.",
+      "evidence_refs": [
+        "crawl"
+      ],
+      "proposed_workstream": "D08"
+    },
+    {
+      "id": "DP-0522",
+      "line": 522,
+      "source_text": "- [ ] deduplication and leases across workers;",
+      "native_disposition": "conditional_or_deferred",
+      "native_review_state": "unverified",
+      "group": "distributed-crawl",
+      "proposal": "conditional",
+      "unblock_or_acceptance": "Historical 1.66x single-node speedup. Activate durable queue, host-limited workers, dedupe/leases and resume only on measured unmet real crawl/refresh SLO.",
+      "evidence_refs": [
+        "crawl"
+      ],
+      "proposed_workstream": "D08"
+    },
+    {
+      "id": "DP-0523",
+      "line": 523,
+      "source_text": "- [ ] resumable distributed crawl jobs;",
+      "native_disposition": "conditional_or_deferred",
+      "native_review_state": "unverified",
+      "group": "distributed-crawl",
+      "proposal": "conditional",
+      "unblock_or_acceptance": "Historical 1.66x single-node speedup. Activate durable queue, host-limited workers, dedupe/leases and resume only on measured unmet real crawl/refresh SLO.",
+      "evidence_refs": [
+        "crawl"
+      ],
+      "proposed_workstream": "D08"
+    },
+    {
+      "id": "DP-0524",
+      "line": 524,
+      "source_text": "- [ ] activate the distributed phase only when a real consumer still misses its crawl/refresh SLO after bounded single-node concurrency.",
+      "native_disposition": "conditional_or_deferred",
+      "native_review_state": "unverified",
+      "group": "distributed-crawl",
+      "proposal": "conditional",
+      "unblock_or_acceptance": "Historical 1.66x single-node speedup. Activate durable queue, host-limited workers, dedupe/leases and resume only on measured unmet real crawl/refresh SLO.",
+      "evidence_refs": [
+        "crawl"
+      ],
+      "proposed_workstream": "D08"
+    },
+    {
+      "id": "DP-0567",
+      "line": 567,
+      "source_text": "- [ ] run live private-repository acceptance with a tenant-owned GitHub credential.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "private-github",
+      "proposal": "open",
+      "unblock_or_acceptance": "Authorized tenant/customer credential and live private-repo permission/content/failure witness.",
+      "evidence_refs": [],
+      "proposed_workstream": "D06"
+    },
+    {
+      "id": "DP-0586",
+      "line": 586,
+      "source_text": "- [ ] live YooKassa merchant activation with deliberately supplied credentials/webhook.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "commercial-retirement",
+      "proposal": "excluded_proposed",
+      "unblock_or_acceptance": "Exclude future merchant activation, preserve history; no achievement or credentials claimed. Reviewed PR142 disposition required.",
+      "evidence_refs": [
+        "owner",
+        "ci"
+      ],
+      "proposed_workstream": "X01"
+    },
+    {
+      "id": "DP-0607",
+      "line": 607,
+      "source_text": "- [ ] live private GitHub repository acceptance with a customer-owned credential;",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "private-github",
+      "proposal": "open",
+      "unblock_or_acceptance": "Authorized tenant/customer credential and live private-repo permission/content/failure witness.",
+      "evidence_refs": [],
+      "proposed_workstream": "D06"
+    },
+    {
+      "id": "DP-0611",
+      "line": 611,
+      "source_text": "- [ ] live YooKassa merchant activation with deliberately supplied credentials/webhook;",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "commercial-retirement",
+      "proposal": "excluded_proposed",
+      "unblock_or_acceptance": "Exclude future merchant activation, preserve history; no achievement or credentials claimed. Reviewed PR142 disposition required.",
+      "evidence_refs": [
+        "owner",
+        "ci"
+      ],
+      "proposed_workstream": "X01"
+    },
+    {
+      "id": "DP-0758",
+      "line": 758,
+      "source_text": "- [ ] Run combined production EIS -> controlled Gemma -> report acceptance. The attempted repeat was blocked by remote-execution security; do not claim combined acceptance.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "combined-eis-gemma",
+      "proposal": "open",
+      "unblock_or_acceptance": "Authorized combined EIS to controlled Gemma to report acceptance; historical one-shot comparison insufficient.",
+      "evidence_refs": [
+        "soak"
+      ],
+      "proposed_workstream": "D06"
+    },
+    {
+      "id": "DP-0759",
+      "line": 759,
+      "source_text": "- [ ] Full S1..S7 business acceptance with actual supplier quotes, verified economics and human decisions. Also run 24GiB shared-load soak/p95 and on-demand VLM OCR integration.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "mixed-scope",
+      "proposal": "split_proposed",
+      "unblock_or_acceptance": "Business S1..S7 quotes/economics/human decisions separate consumer scope; retain technical 24GiB soak/p95 and on-demand VLM OCR in DP. Review ownership.",
+      "evidence_refs": [
+        "owner",
+        "soak"
+      ],
+      "proposed_workstream": "D02/D03 + external consumer scope"
+    },
+    {
+      "id": "DP-0773",
+      "line": 773,
+      "source_text": "- [ ] Integrate VLM selection behind a neutral `transcribe_page` sidecar contract; include fallback triggers and structured field/layout confidence. Do not promote before acceptance tests.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "vlm-contract",
+      "proposal": "open",
+      "unblock_or_acceptance": "Neutral transcribe_page sidecar, fallback and structured field/layout confidence; independent tests before promotion.",
+      "evidence_refs": [
+        "vlm"
+      ],
+      "proposed_workstream": "D03"
+    },
+    {
+      "id": "DP-0774",
+      "line": 774,
+      "source_text": "- [ ] Build independently adjudicated **>=100 RU procurement queries** and **>=30 challenging multi-page RU procurement documents** with gold source anchors, tables, legal entity names, amounts, identifiers and page order.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "frozen-ru-corpus",
+      "proposal": "open",
+      "unblock_or_acceptance": ">=100 independently adjudicated RU procurement queries and >=30 difficult multi-page documents, gold anchors, facts/tables/layout/IDs; memory/throughput and faithfulness/adoption gates. Existing 19 retrieval, 2 routing, 5 faithfulness cases not additive unique cases.",
+      "evidence_refs": [
+        "ru",
+        "vlm",
+        "faith"
+      ],
+      "proposed_workstream": "D04"
+    },
+    {
+      "id": "DP-0775",
+      "line": 775,
+      "source_text": "- [ ] Run **full persisted Data Platform 8094 E2E** in isolated database namespace: ingest/index/hybrid retrieval/ACL/evidence/answer/rollback/restart, with zero changes to production customer data.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "persisted-e2e",
+      "proposal": "open",
+      "unblock_or_acceptance": "Full isolated 8094 persisted ingest/index/hybrid/ACL/evidence/answer/rollback/restart, zero production changes. Disposable CI alone insufficient.",
+      "evidence_refs": [
+        "ci"
+      ],
+      "proposed_workstream": "D06"
+    },
+    {
+      "id": "DP-0776",
+      "line": 776,
+      "source_text": "- [ ] Run 24GiB Mac mini shared-load soak with Docker/iOS simulator: memory pressure, swap, p95, concurrency, automatic VLM unload/recovery; set a strict single-heavy-job queue. BF16 dots.ocr was terminated at the memory safety limit.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "shared-load-soak",
+      "proposal": "open",
+      "unblock_or_acceptance": "Resource-bounded 24GiB Docker/iOS soak, pressure/swap/p95/concurrency, VLM unload/recovery, single-heavy-job queue. One-shot not p95.",
+      "evidence_refs": [
+        "soak"
+      ],
+      "proposed_workstream": "D02"
+    },
+    {
+      "id": "DP-0777",
+      "line": 777,
+      "source_text": "- [ ] Define versioned provider adapters for CUDA VPS, frozen vector dimensions per index revision, and RU-resident data/secret/storage policy. CPU-only VPS is not equivalent to Metal-accelerated local inference.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "provider-portability",
+      "proposal": "open",
+      "unblock_or_acceptance": "Versioned CUDA VPS adapters, frozen dimensions per index, approved RU data/secret/storage policy.",
+      "evidence_refs": [],
+      "proposed_workstream": "D05"
+    },
+    {
+      "id": "DP-0778",
+      "line": 778,
+      "source_text": "- [ ] Optional next download queue (no downloads requested yet): `mlx-community/PaddleOCR-VL-1.6-4bit` (P0, Apache), `microsoft/harrier-oss-v1-0.6b` (P1, MIT), `ai-forever/FRIDA` (P1, MIT, 512 tokens). Keep Jina v5/v3.5 out of commercial rollout pending CC-BY-NC licensing.",
+      "native_disposition": "conditional_or_deferred",
+      "native_review_state": "unverified",
+      "group": "optional-model-downloads",
+      "proposal": "conditional",
+      "unblock_or_acceptance": "Separate download/license/resource approval; preserve source candidate list.",
+      "evidence_refs": [
+        "model"
+      ],
+      "proposed_workstream": "D08"
+    },
+    {
+      "id": "DP-0791",
+      "line": 791,
+      "source_text": "- [ ] Expand to larger independently adjudicated Russian benchmark corpus before promotion, with 24 GB Mac mini memory limits checked separately for 10B BF16.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "frozen-ru-corpus",
+      "proposal": "open",
+      "unblock_or_acceptance": ">=100 independently adjudicated RU procurement queries and >=30 difficult multi-page documents, gold anchors, facts/tables/layout/IDs; memory/throughput and faithfulness/adoption gates. Existing 19 retrieval, 2 routing, 5 faithfulness cases not additive unique cases.",
+      "evidence_refs": [
+        "ru",
+        "vlm",
+        "faith"
+      ],
+      "proposed_workstream": "D04"
+    },
+    {
+      "id": "DP-0792",
+      "line": 792,
+      "source_text": "- [ ] Run these Russian-native models on the same frozen Russian retrieval, OCR/layout and faithfulness benchmarks used for the original candidates, without modifying production indexes or model providers.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "ru-model-comparison",
+      "proposal": "open",
+      "unblock_or_acceptance": "Same larger frozen adjudicated corpus for native and original candidates, no production index/provider changes.",
+      "evidence_refs": [
+        "model",
+        "ru"
+      ],
+      "proposed_workstream": "D05"
+    },
+    {
+      "id": "DP-0793",
+      "line": 793,
+      "source_text": "- [ ] Compare hosted GigaChat / Giga Embeddings and Yandex Text Embeddings v2 / Alice AI / YandexGPT only after API credentials, costs and data-processing rules are approved; use public corpus first. Do not claim hosted weights were downloaded.",
+      "native_disposition": "conditional_or_deferred",
+      "native_review_state": "unverified",
+      "group": "hosted-model-comparison",
+      "proposal": "conditional",
+      "unblock_or_acceptance": "Separate credentials/cost/data processing approval; public corpus first, no hosted-weight claims.",
+      "evidence_refs": [],
+      "proposed_workstream": "D08"
+    },
+    {
+      "id": "DP-0802",
+      "line": 802,
+      "source_text": "- [ ] Complete a larger frozen Russian quality corpus with independently adjudicated document facts and field/table structure, plus simultaneous memory and throughput telemetry; repeat the official faithfulness/production-adoption gates.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "frozen-ru-corpus",
+      "proposal": "open",
+      "unblock_or_acceptance": ">=100 independently adjudicated RU procurement queries and >=30 difficult multi-page documents, gold anchors, facts/tables/layout/IDs; memory/throughput and faithfulness/adoption gates. Existing 19 retrieval, 2 routing, 5 faithfulness cases not additive unique cases.",
+      "evidence_refs": [
+        "ru",
+        "vlm",
+        "faith"
+      ],
+      "proposed_workstream": "D04"
+    },
+    {
+      "id": "DP-0805",
+      "line": 805,
+      "source_text": "- [ ] Run native PaddleOCR-VL/dots.ocr/DeepSeek-OCR and Qwen3-VL-8B, BGE-M3, Qwen3-Reranker-4B; validate platform-specific compatibility and larger corpus before any production switch.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "native-model-matrix",
+      "proposal": "open",
+      "unblock_or_acceptance": "Complete source native model matrix, platform compatibility and larger corpus before any switch.",
+      "evidence_refs": [
+        "model"
+      ],
+      "proposed_workstream": "D05"
+    },
+    {
+      "id": "DP-0806",
+      "line": 806,
+      "source_text": "- [ ] Only consider model promotions after product completion and comparative acceptance gates. Changing a model must never silently migrate dimensions or change protected runtime endpoints.",
+      "native_disposition": "reconcile_required",
+      "native_review_state": "unverified",
+      "group": "model-promotion",
+      "proposal": "conditional",
+      "unblock_or_acceptance": "Product acceptance first; comparative quality/latency/memory/license/migration and rollback gates.",
+      "evidence_refs": [
+        "model"
+      ],
+      "proposed_workstream": "D08"
+    },
+    {
+      "id": "DP-0820",
+      "line": 820,
+      "source_text": "- [ ] distributed crawling — deliberately deferred; bounded single-node concurrency now provides a measured 1.66x live crawl speedup, and distributed activation requires a real consumer still missing its crawl/refresh SLO;",
+      "native_disposition": "conditional_or_deferred",
+      "native_review_state": "unverified",
+      "group": "distributed-crawl",
+      "proposal": "conditional",
+      "unblock_or_acceptance": "Historical 1.66x single-node speedup. Activate durable queue, host-limited workers, dedupe/leases and resume only on measured unmet real crawl/refresh SLO.",
+      "evidence_refs": [
+        "crawl"
+      ],
+      "proposed_workstream": "D08"
+    },
+    {
+      "id": "DP-0905",
+      "line": 905,
+      "source_text": "- [ ] Separately authorize and execute production release, live LLM/OCR/VLM quality/performance comparison, and any model/runtime change. No automatic deployment in this refactor.",
+      "native_disposition": "conditional_or_deferred",
+      "native_review_state": "unverified",
+      "group": "operational-release",
+      "proposal": "conditional",
+      "unblock_or_acceptance": "Separate deploy/live-model authorization, verified SLO and rollback. CI PASS not production acceptance.",
+      "evidence_refs": [
+        "ci",
+        "slo"
+      ],
+      "proposed_workstream": "D07"
+    }
+  ],
+  "execution_authorized": false,
+  "numeric_slo_change_authorized": false,
+  "native_status_changes": 0,
+  "primary_next_action": "D01 — review performance requirements and measurement design; execution paused",
+  "status": "UPDATED_PLANNING_PROPOSAL_ONLY"
+}
