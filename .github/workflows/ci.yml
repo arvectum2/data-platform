@@ -27,7 +27,7 @@ jobs:
       - name: Dependency lock consistency
         run: python scripts/check_dependency_lock.py
       - name: Ruff
-        run: python -m ruff check src tests sdk/python/src scripts/audit_modules.py scripts/check_dependency_lock.py scripts/disposable_http_e2e.py
+        run: python -m ruff check src tests sdk/python/src scripts
       - name: Tests
         run: python -m pytest
 
@@ -105,5 +105,5 @@ jobs:
         run: |
           uv lock --check
           .venv/bin/python scripts/check_dependency_lock.py
-          .venv/bin/python -m ruff check src tests sdk/python/src scripts/audit_modules.py scripts/check_dependency_lock.py scripts/disposable_http_e2e.py
+          .venv/bin/python -m ruff check src tests sdk/python/src scripts
           .venv/bin/python -m pytest
