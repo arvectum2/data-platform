@@ -14,6 +14,8 @@ from fastapi import (
 
 from starlette.concurrency import run_in_threadpool
 
+from ...indexing import EmbeddingServerUnavailableError
+from ..errors import map_document_ingest_error
 from ..schemas import (
     IngestResponse,
     AsyncIngestJobResponse,
@@ -183,5 +185,7 @@ def register_ingest_routes(router: APIRouter, context: RouteContext) -> None:
                 canonical_uri=canonical_uri,
                 pre_chunked=pre_chunked,
             )
+        except EmbeddingServerUnavailableError as exc:
+            raise map_document_ingest_error(exc) from exc
         except Exception as exc:
             raise map_service_error(exc) from exc
