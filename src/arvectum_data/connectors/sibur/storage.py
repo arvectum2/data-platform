@@ -116,6 +116,10 @@ def stage_page(session, collection_id, expected_owner, body, page):
         raise PermissionError("collection scope mismatch")
 
     resource, records, proofs = projection(collection_id, body, page)
+    return _stage_projection(session, resource, records, proofs)
+
+
+def _stage_projection(session, resource, records, proofs):
     rid = resource["resource_id"]
     existing = session.get(ResourceRow, rid)
 
@@ -148,22 +152,80 @@ def persist_page(factory, collection_id, expected_owner, body, page):
         return stage_page(session, collection_id, expected_owner, body, page)
 
 
+def validated_pages(root):
+    count = saved_pages(root)
+    if not count:
+        raise ValueError("empty archive")
+    pins = []
+    for n in range(1, count + 1):
+        body = read_page(root, n)
+        result = checked_result(body, n)
+        if result.asset.metadata["last_page"] != count:
+            raise ValueError("incomplete archive")
+        pins.append(hashlib.sha256(body).hexdigest())
+    for n, digest in enumerate(pins, 1):
+        body = read_page(root, n)
+        if hashlib.sha256(body).hexdigest() != digest:
+            raise ValueError("current snapshot page changed after validation")
+        yield n, body, digest
+
+
 def persist_archive(factory, collection_id, expected_owner, root):
     with locked(root) as root:
-        count = saved_pages(root)
-        if not count:
-            raise ValueError("empty archive")
-        pins = []
-        for n in range(1, count + 1):
-            body = read_page(root, n)
-            result = checked_result(body, n)
-            if result.asset.metadata["last_page"] != count:
-                raise ValueError("incomplete archive")
-            pins.append(hashlib.sha256(body).hexdigest())
-        resources = []
-        for n, digest in enumerate(pins, 1):
-            body = read_page(root, n)
-            if hashlib.sha256(body).hexdigest() != digest:
-                raise ValueError("current snapshot page changed after validation")
-            resources.append(persist_page(factory, collection_id, expected_owner, body, n))
-        return tuple(resources)
+        return tuple(
+            persist_page(factory, collection_id, expected_owner, body, n)
+            for n, body, _digest in validated_pages(root)
+        )
+
+
+def _capture_projection(collection_id, members):
+    value = {
+        "schema": "sibur_capture_membership_v1",
+        "verification": "PUBLIC_SNAPSHOT_ONLY",
+        "pages": members,
+    }
+    digest = hashlib.sha256(encoded(value).encode()).hexdigest()
+    uri = "urn:arvectum:sibur_public:capture:sha256:" + digest
+    rid = stable(collection_id, "sibur_public_capture", uri)
+    record_id = stable(collection_id, rid, "source_capture_manifest")
+    meta = {"projection": "sibur_capture_membership_v1", "verification": "PUBLIC_SNAPSHOT_ONLY"}
+    resource = dict(
+        resource_id=rid,
+        collection_id=collection_id,
+        source_type="sibur_public_capture",
+        canonical_uri=uri,
+        content_hash=digest,
+        status="ready",
+        metadata_json=meta,
+    )
+    record = dict(
+        record_id=record_id,
+        resource_id=rid,
+        document_id=None,
+        record_type="source_capture_manifest",
+        data_json=value,
+        revision=1,
+        review_status="unreviewed",
+        metadata_json=meta,
+    )
+    proof = dict(
+        provenance_id=str(uuid.uuid5(uuid.NAMESPACE_URL, record_id + "|capture_membership")),
+        resource_id=rid,
+        record_id=record_id,
+        document_id=None,
+        chunk_id=None,
+        source_ref=uri,
+        excerpt=None,
+        metadata_json=meta,
+    )
+    return resource, [record], [proof]
+
+
+def persist_capture(factory, collection_id, expected_owner, root):
+    """Atomically publish content membership; no claim of source-side snapshot isolation or capture time."""
+    with locked(root) as root, factory.begin() as session:
+        members = []
+        for n, body, digest in validated_pages(root):
+            rid = stage_page(session, collection_id, expected_owner, body, n)
+            members.append({"page": n, "resource_id": rid, "source_sha256": digest})
+        return _stage_projection(session, *_capture_projection(collection_id, members))

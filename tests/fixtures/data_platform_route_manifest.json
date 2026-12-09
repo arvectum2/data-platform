@@ -604,6 +604,78 @@
       ]
     }
   },
+  "/v1/consumer/collections/{collection_id}/export/batch": {
+    "post": {
+      "operation_id": "consumer_export_batch_v1_consumer_collections__collection_id__export_batch_post",
+      "parameters": [
+        [
+          "collection_id",
+          "path",
+          true
+        ],
+        [
+          "x-arvectum-consumer",
+          "header",
+          false
+        ],
+        [
+          "x-arvectum-consumer-key",
+          "header",
+          false
+        ],
+        [
+          "x-arvectum-key",
+          "header",
+          false
+        ]
+      ],
+      "request_content": [
+        "application/json"
+      ],
+      "response_status": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "collections"
+      ]
+    }
+  },
+  "/v1/consumer/collections/{collection_id}/export/manifest": {
+    "get": {
+      "operation_id": "consumer_export_manifest_v1_consumer_collections__collection_id__export_manifest_get",
+      "parameters": [
+        [
+          "collection_id",
+          "path",
+          true
+        ],
+        [
+          "x-arvectum-consumer",
+          "header",
+          false
+        ],
+        [
+          "x-arvectum-consumer-key",
+          "header",
+          false
+        ],
+        [
+          "x-arvectum-key",
+          "header",
+          false
+        ]
+      ],
+      "request_content": [],
+      "response_status": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "collections"
+      ]
+    }
+  },
   "/v1/contract": {
     "get": {
       "operation_id": "consumer_contract_v1_contract_get",

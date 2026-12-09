@@ -135,3 +135,7 @@ consumer contract major version and authentication headers are unchanged.
 An HTTP 429 needs tenant-aware backoff, while 401/403 and 409 are not
 retryable without changing credentials or request state. Do not automatically
 retry non-idempotent writes simply because an error is marked retryable.
+
+## Structured collection export (Python SDK 0.5.0 candidate)
+
+Discover `structured_collection_export_v1` through `require_contract(1)` using consumer credentials. `structured_export_manifest(collection_id)` returns a generation digest and ordered resource pins. `structured_export_batch(collection_id, pins)` accepts those exact pins and verifies scope, order and full payload digests. Select explicit capture/archival members; on HTTP 409 discard the affected result and acquire a fresh generation through the consumer workflow. Neither automatic latest selection nor a cross-request database transaction is promised. The two routes require explicit collection consumer authority. This additive Python capability does not imply JavaScript implementation parity.
