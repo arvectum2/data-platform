@@ -74,6 +74,154 @@ jobs:
           ARVECTUM_DATA_TEST_DATABASE_URL: postgresql+psycopg://arvectum_ci:local_ci_only@127.0.0.1:5432/arvectum_ci
         run: python -m pytest -q -m postgres
 
+  postgres19-integration:
+    runs-on: ubuntu-24.04-arm
+    services:
+      postgres:
+        image: pgvector/pgvector@sha256:c590d733b2786aaecaaca441f28fc3d60c94b97c4faf9b0d2e80c2464b44f612
+        env:
+          POSTGRES_USER: arvectum_ci
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: arvectum_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U arvectum_ci -d arvectum_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: python -m pip install -e ".[dev]" -e ./sdk/python
+      - name: Confirm isolated PostgreSQL 19 test service
+        env:
+          ARVECTUM_DATA_TEST_DATABASE_URL: postgresql+psycopg://arvectum_ci:local_ci_only@127.0.0.1:5432/arvectum_ci
+        run: |
+          python - <<'PYCODE'
+          import os
+          from sqlalchemy import create_engine, text
+          dsn = os.environ["ARVECTUM_DATA_TEST_DATABASE_URL"]
+          assert os.environ.get("GITHUB_ACTIONS") == "true"
+          assert dsn == "postgresql+psycopg://arvectum_ci:local_ci_only@127.0.0.1:5432/arvectum_ci"
+          engine = create_engine(dsn)
+          try:
+              with engine.connect() as conn:
+                  db, user, version = conn.execute(text("SELECT current_database(), current_user, current_setting('server_version_num')")).one()
+                  assert (db, user) == ("arvectum_ci", "arvectum_ci")
+                  assert int(version) // 10000 == 19
+                  ext = conn.execute(text("SELECT default_version FROM pg_available_extensions WHERE name='vector'")).scalar_one()
+                  assert ext == "1.0.0", ext
+          finally:
+              engine.dispose()
+          PYCODE
+      - name: PostgreSQL 19 + pgvector integration
+        env:
+          ARVECTUM_DATA_TEST_DATABASE_URL: postgresql+psycopg://arvectum_ci:local_ci_only@127.0.0.1:5432/arvectum_ci
+        run: |
+          python -m pytest -q -m postgres --junitxml=pg19-integration.xml
+          python - <<'PYCODE'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          
+          # Frozen PG19 regression collection. Changes require an explicit reviewed update.
+          EXPECTED = {
+              ('tests.api.test_collection_lifecycle_postgres', 'test_collection_export_retention_and_confirmed_delete'),
+              ('tests.api.test_connector_credentials_postgres', 'test_encrypted_connector_credential_lifecycle_and_discovery'),
+              ('tests.api.test_consumer_key_concurrency_postgres', 'test_expired_or_revoked_key_does_not_authorize_its_previous_tenant'),
+              ('tests.api.test_consumer_key_concurrency_postgres', 'test_two_concurrent_tenant_issuances_cannot_cross_own_same_consumer'),
+              ('tests.api.test_consumer_key_lifecycle_postgres', 'test_managed_consumer_key_issue_rotate_revoke_and_external_search'),
+              ('tests.api.test_export_batching_postgres', 'test_export_queries_do_not_scale_with_resources'),
+              ('tests.api.test_federated_search_efficiency_postgres', 'test_federated_postgres_search_preserves_legacy_order_and_reduces_roundtrips'),
+              ('tests.api.test_federated_search_efficiency_postgres', 'test_federation_respects_resource_filter_without_cross_collection_leak'),
+              ('tests.api.test_ingest_tx_connection_postgres', 'test_single_connection_pool_released_during_inference_and_ingest_atomic'),
+              ('tests.api.test_postgres_api_integration', 'test_continuous_refresh_tracks_unchanged_content_without_reembedding'),
+              ('tests.api.test_postgres_api_integration', 'test_embedding_model_migration_is_staged_and_activated_atomically'),
+              ('tests.api.test_postgres_api_integration', 'test_entity_relations_are_idempotent_and_provenance_checked'),
+              ('tests.api.test_postgres_api_integration', 'test_entity_resolution_is_ambiguity_safe'),
+              ('tests.api.test_postgres_api_integration', 'test_evidence_backed_memory_requires_write_policy_and_preserves_provenance'),
+              ('tests.api.test_postgres_api_integration', 'test_federated_search_deduplicates_same_canonical_uri_across_collections'),
+              ('tests.api.test_postgres_api_integration', 'test_http_collection_ingest_and_hybrid_search'),
+              ('tests.api.test_search_index_efficiency_postgres', 'test_bulk_embedding_write_and_revision_projections'),
+              ('tests.api.test_search_index_efficiency_postgres', 'test_invalid_embedding_dimension_aborts_ingest_transaction'),
+              ('tests.api.test_search_index_efficiency_postgres', 'test_multi_collection_authorization_uses_single_select'),
+              ('tests.api.test_search_index_efficiency_postgres', 'test_second_embedding_batch_failure_rolls_back_whole_ingest'),
+              ('tests.connectors.test_sibur_capture_membership', 'test_atomic_rollback_and_conflicts[postgres]'),
+              ('tests.connectors.test_sibur_capture_membership', 'test_shared_pages_and_replay[postgres]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_byte_budget_before_orm_materialization[DataRecordRow-data_json]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_byte_budget_before_orm_materialization[ProvenanceRow-metadata_json]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_byte_budget_before_orm_materialization[ResourceRow-metadata_json]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_consumer_authority'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[batch-False-allowed]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[batch-False-other]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[batch-False-unscoped]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[batch-False-wrong]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[batch-True-allowed]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[batch-True-other]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[batch-True-unscoped]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[batch-True-wrong]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[manifest-False-allowed]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[manifest-False-other]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[manifest-False-unscoped]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[manifest-False-wrong]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[manifest-True-allowed]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[manifest-True-other]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[manifest-True-unscoped]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_acl_before_collection_size[manifest-True-wrong]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_oversized_acl_fails_closed[batch]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_f06_oversized_acl_fails_closed[manifest]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_legacy_bounds_before_database[-1-1]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_legacy_bounds_before_database[0-0]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_legacy_bounds_before_database[0-1001]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_missing_and_invalid_pins'),
+              ('tests.connectors.test_structured_export_postgres', 'test_repeatable_read_manifest'),
+              ('tests.connectors.test_structured_export_postgres', 'test_same_count_mutation_rejected[DataRecordRow-data_json]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_same_count_mutation_rejected[ProvenanceRow-metadata_json]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_same_count_mutation_rejected[ResourceRow-metadata_json]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_whole_operation_deadline[batch]'),
+              ('tests.connectors.test_structured_export_postgres', 'test_whole_operation_deadline[manifest]'),
+              ('tests.evaluation.test_adversarial_postgres', 'test_adversarial_suite_passes_real_postgres_path'),
+              ('tests.evaluation.test_fact_preservation_postgres', 'test_exact_facts_retrieve_expected_sources_top1'),
+              ('tests.evaluation.test_multi_hop_postgres', 'test_multi_hop_graph_retrieval_preserves_edge_evidence'),
+              ('tests.evaluation.test_sync_efficiency_postgres', 'test_incremental_sync_reindexes_only_changed_resources'),
+              ('tests.storage.test_postgres_integration', 'test_migrate_ingest_embed_and_scoped_vector_search'),
+              ('tests.storage.test_postgres_integration', 'test_postgres_vector_index_protocol_scope_upsert_search_delete'),
+          }
+          
+          def require(condition, reason):
+              if not condition:
+                  raise SystemExit(f"PG19 JUnit gate rejected: {reason}")
+          
+          path = Path("pg19-integration.xml")
+          require(path.is_file() and 0 < path.stat().st_size <= 4 * 1024 * 1024, "missing or oversized report")
+          root = ET.parse(path).getroot()
+          require(root.tag == "testsuites" and len(root) == 1 and root[0].tag == "testsuite", "unexpected pytest report structure")
+          suite = root[0]
+          cases = suite.findall("testcase")
+          require(len(list(root.iter("testsuite"))) == 1 and len(list(root.iter("testcase"))) == len(cases), "nested or unexpected test entries")
+          actual = [(c.get("classname"), c.get("name")) for c in cases]
+          require(len(actual) == len(set(actual)), "duplicate test identity")
+          require(set(actual) == EXPECTED, "frozen test identity set mismatch")
+          for counter, expected in (("tests", len(EXPECTED)), ("errors", 0), ("failures", 0), ("skipped", 0)):
+              require(suite.get(counter) == str(expected), f"suite counter {counter} inconsistent")
+              if counter in root.attrib:
+                  require(root.get(counter) == str(expected), f"root counter {counter} inconsistent")
+          require(not any(node.tag in {"skipped", "failure", "error"} for node in root.iter()), "non-passing outcome")
+          print(f"PG19 executed successfully: {len(actual)} exact PostgreSQL test identities")
+          PYCODE
+
+      - name: Preserve PostgreSQL 19 JUnit evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pg19-integration-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: pg19-integration.xml
+          if-no-files-found: error
+
   disposable-http-e2e:
     runs-on: ubuntu-latest
     steps:
