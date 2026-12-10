@@ -147,7 +147,18 @@ def create_app(
             or request.url.path.startswith("/v1/memory/")
             or request.url.path.startswith("/v1/connectors/credentials")
         )
-        if external_data_plane and (
+        parts = request.url.path.split("/")
+        consumer_export = (
+            (request.method == "GET" and request.url.path == "/v1/contract")
+            or (
+                len(parts) == 7
+                and parts[:4] == ["", "v1", "consumer", "collections"]
+                and bool(parts[4])
+                and parts[5] == "export"
+                and (request.method, parts[6]) in {("GET", "manifest"), ("POST", "batch")}
+            )
+        )
+        if (external_data_plane or consumer_export) and (
             x_arvectum_consumer is not None or x_arvectum_consumer_key is not None
         ):
             require_consumer_identity(

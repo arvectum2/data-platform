@@ -15,6 +15,7 @@ from .async_ingest import (
     IngestJobQueueFull,
 )
 from ..acquisition.security import UnsafeURL
+from .service_support import CollectionGenerationChanged
 from .service import (
     CollectionAccessDenied,
     CollectionNotFound,
@@ -68,6 +69,8 @@ def map_service_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=429, detail="asynchronous ingest queue at capacity")
     if isinstance(exc, PlatformNotConfigured):
         return HTTPException(status_code=503, detail=str(exc))
+    if isinstance(exc, CollectionGenerationChanged):
+        return HTTPException(status_code=409, detail="structured export generation changed")
     if isinstance(exc, CollectionNotFound):
         return HTTPException(status_code=404, detail="collection not found")
     if isinstance(exc, ConsumerKeyNotFound):

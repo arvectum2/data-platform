@@ -31,5 +31,5 @@ def test_openapi_path_method_tag_and_status_contract_is_stable():
                 "response_status": sorted(operation.get("responses", {})),
             }
     assert actual == expected
-    assert len(actual) == 48  # owner-approved removal of 10 commercial paths
+    assert len(actual) == 50  # two additive structured-export operations
     assert not any(p.startswith(("/v1/billing/", "/v1/usage/")) for p in actual)

@@ -102,6 +102,27 @@ class CollectionExportResponse(BaseModel):
     resources: list[dict[str, Any]]
 
 
+class StructuredExportPin(BaseModel):
+    resource_id: str = Field(min_length=1, max_length=64)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class StructuredExportManifest(BaseModel):
+    schema: str
+    collection_id: str
+    generation: str
+    resources: list[StructuredExportPin]
+
+
+class StructuredExportBatchRequest(BaseModel):
+    resources: list[StructuredExportPin] = Field(min_length=1, max_length=100)
+
+
+class StructuredExportBatchResponse(BaseModel):
+    collection_id: str
+    resources: list[dict[str, Any]]
+
+
 class CollectionRetentionPruneResponse(BaseModel):
     collection_id: str
     dry_run: bool
