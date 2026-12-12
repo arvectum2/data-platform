@@ -213,12 +213,12 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15.3"
       - name: Install pinned uv
-        run: python -m pip install uv==0.13.9
+        run: python -m pip install uv==0.13.13
       - name: Reproduce frozen environment
         run: |
-          uv sync --python 3.14 --frozen --extra dev
+          uv sync --python 3.15.3 --frozen --extra dev
           uv pip install --python .venv/bin/python -e ./sdk/python
       - name: Verify frozen lock and tests
         run: |

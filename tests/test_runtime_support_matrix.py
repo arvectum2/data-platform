@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_default_python_matches_supported_universal_lock() -> None:
-    assert (ROOT / ".python-version").read_text().strip() == "3.14"
+    assert (ROOT / ".python-version").read_text().strip() == "3.15.3"
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
     lock = tomllib.loads((ROOT / "uv.lock").read_text())
     assert project["project"]["requires-python"] == ">=3.11"
@@ -35,6 +35,6 @@ def test_ci_covers_legacy_and_current_python_node() -> None:
     assert "actions/setup-node@v7.1.0" in ci
     assert "actions/setup-python@v7.1.0" in ci
     assert "locked-reproducibility:" in ci
-    assert "uv sync --python 3.14 --frozen --extra dev" in ci
+    assert "uv sync --python 3.15.3 --frozen --extra dev" in ci
     package = json.loads((ROOT / "package.json").read_text())
     assert package["engines"]["node"] == ">=18"
