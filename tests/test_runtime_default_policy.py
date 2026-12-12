@@ -22,40 +22,67 @@ def test_ci_covers_declared_python_support_and_frozen_default():
     versions = re.findall(r'"(3\.\d+)"', matrix.group(1))
     assert versions == ["3.11", "3.12", "3.13", "3.14", "3.15"]
     assert ".".join(target.split(".")[:2]) in versions
-    frozen_job = ci.split("  locked-reproducibility:\n", 1)[1]
-    assert f'python-version: "{target}"' in frozen_job
-    assert f"uv sync --python {target} --frozen --extra dev" in frozen_job
-    assert _has_exact_uv_install(frozen_job)
 
-def _has_exact_uv_install(frozen_job: str) -> bool:
-    """Require the operative single-line run step, not a substring or comment."""
-    steps = re.split(r"(?m)^      - ", frozen_job)
-    install_steps = [
-        step for step in steps
-        if step.splitlines() and step.splitlines()[0] == "name: Install pinned uv"
-    ]
-    return (
-        len(install_steps) == 1
-        and install_steps[0].splitlines() == [
-            "name: Install pinned uv",
-            "        run: python -m pip install uv==0.13.13",
-        ]
-    )
+    assert _has_exact_frozen_job(ci, target)
+
+
+def _has_exact_frozen_job(ci: str, target: str) -> bool:
+    """Guard the small frozen job as a unit, including execution order.
+
+    This is a deliberately narrow textual contract for this workflow, not
+    a general YAML or shell interpreter. Ignore blank lines, not commands.
+    """
+    jobs = re.split(r"(?m)^  ([A-Za-z0-9_-]+):[ \t]*\n", ci)
+    matches = [jobs[i + 1] for i in range(1, len(jobs), 2)
+               if jobs[i] == "locked-reproducibility"]
+    if len(matches) != 1:
+        return False
+    expected = f"""    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "{target}"
+      - name: Install pinned uv
+        run: python -m pip install uv==0.13.13
+      - name: Reproduce frozen environment
+        run: |
+          uv sync --python {target} --frozen --extra dev
+          uv pip install --python .venv/bin/python -e ./sdk/python
+      - name: Verify frozen lock and tests
+        run: |
+          uv lock --check
+          .venv/bin/python scripts/check_dependency_lock.py
+          .venv/bin/python -m ruff check src tests sdk/python/src scripts
+          .venv/bin/python -m pytest
+"""
+    return [line for line in matches[0].splitlines() if line.strip()] == expected.splitlines()
 
 
 def test_uv_install_guard_rejects_wrong_pin_and_comment():
+    ci = (ROOT / ".github/workflows/ci.yml").read_text()
+    target = "3.15.3"
     step = (
         "      - name: Install pinned uv\n"
         "        run: python -m pip install uv==0.13.13\n"
     )
-    assert _has_exact_uv_install(step)
+    assert ci.count(step) == 1
+    assert _has_exact_frozen_job(ci, target)
     for wrong in (
-        step.replace("0.13.13", "0.13.130"),
-        step.replace("0.13.13", "0.13.14"),
-        step.replace("0.13.13", "0.13.14 # python -m pip install uv==0.13.13"),
-        step.replace("run:", "# run:"),
-        step.replace("run:", "run: echo"),
-        step + step,
-        step.replace("Install pinned uv", "Other step"),
+        ci.replace(step, step.replace("0.13.13", "0.13.130")),
+        ci.replace(step, step.replace("0.13.13", "0.13.14")),
+        ci.replace(step, step.replace("0.13.13", "0.13.14 # python -m pip install uv==0.13.13")),
+        ci.replace(step, step.replace("run:", "# run:")),
+        ci.replace(step, step.replace("run:", "run: echo")),
+        ci.replace(step, step + step),
+        ci.replace(step, step.replace("Install pinned uv", "Other step")),
+        ci.replace(step, step.replace("Install pinned uv", "Install uv").replace(
+            "0.13.13", "0.13.14"
+        )) + "\n  other-job:\n    runs-on: ubuntu-latest\n    steps:\n" + step,
+        ci.replace(step, step + "      - name: Update uv\n"
+                   "        run: python -m pip install uv==0.13.14\n"),
     ):
-        assert not _has_exact_uv_install(wrong)
+        assert not _has_exact_frozen_job(wrong, target)
+    assert _has_exact_frozen_job(
+        ci + "\n  other-job:\n    runs-on: ubuntu-latest\n    steps:\n" + step, target
+    )
