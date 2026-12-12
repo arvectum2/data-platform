@@ -202,7 +202,7 @@ def main():
                 "1s",
                 "--health-retries",
                 "30",
-                "pgvector/pgvector:pg17",
+                "pgvector/pgvector:0.8.7-pg19-bookworm",
                 timeout=100,
             )
             created = True
@@ -231,7 +231,7 @@ def main():
                     os.environ.pop("ARVECTUM_DATA_DATABASE_URL", None)
                 else:
                     os.environ["ARVECTUM_DATA_DATABASE_URL"] = previous
-            checks.append("PG17 identity and Alembic migration")
+            checks.append("PG19 identity and Alembic migration")
             p = start(env, ROOT, wd / "first.log")
             base_url = f"http://127.0.0.1:{apiport}"
             normal = f"e2e:docs:{uid}"
@@ -1073,7 +1073,7 @@ def main():
                 )
             checks.append("candidate forward recovery")
             # Schema rollback drills are destructive to async job rows; execute
-            # ONLY after all synthetic job tests and ONLY on the owned PG17 DB.
+            # ONLY after all synthetic job tests and ONLY on the owned PG19 DB.
             stop(p)
             previous = os.environ.get("ARVECTUM_DATA_DATABASE_URL")
             try:
@@ -1178,7 +1178,7 @@ def main():
                             sorted_ms[math.ceil(len(lat) * 0.95) - 1], 2
                         ),
                         "production_slo": "NOT ASSESSED",
-                        "db": "isolated PostgreSQL17 pgvector localhost",
+                        "db": "isolated PostgreSQL19 pgvector localhost",
                         "model": "hashing mock only",
                     },
                     indent=2,
