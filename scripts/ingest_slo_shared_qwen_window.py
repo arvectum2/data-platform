@@ -254,7 +254,7 @@ def main() -> None:
                     "1s",
                     "--health-retries",
                     "30",
-                    "pgvector/pgvector:pg17",
+                    "pgvector/pgvector:0.8.7-pg19-bookworm",
                     timeout=75,
                 )
                 created = True

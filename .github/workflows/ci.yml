@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: pgvector/pgvector:0.8.7-pg19-bookworm
         env:
           POSTGRES_USER: arvectum_ci
           POSTGRES_PASSWORD: local_ci_only
