@@ -1,4 +1,4 @@
-"""One-window synthetic TEXT ingest against existing Qwen and strictly disposable PG17.
+"""One-window synthetic TEXT ingest against existing Qwen and strictly disposable PG19.
 
 Operator action only. No model launch/restart, no production DB or corpus access.
 Temporarily disables future starts of one allowlisted periodic Tender Agent job,
@@ -371,7 +371,7 @@ def main() -> None:
                 sh("docker", "rm", "-f", container, timeout=20)
     ms = [item["duration_ms"] for item in readings]
     summary = {
-        "scope": "serial_synthetic_text_ingest_shared_existing_live_qwen_disposable_pg17",
+        "scope": "serial_synthetic_text_ingest_shared_existing_live_qwen_disposable_pg19",
         "production_slo_proven": False,
         "same_as_production_request_mix": False,
         "model": "Qwen3-Embedding-4B",
