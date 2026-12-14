@@ -16,7 +16,7 @@ SPEC.loader.exec_module(server)
 @pytest.mark.parametrize("options, expected", [({}, False), ({"local_files_only": True}, True)])
 def test_loader_preserves_model_identity_and_warmups(monkeypatch, options, expected):
     model = Mock()
-    model.predict.return_value = [1.0, 2.0, 3.0]
+    model.predict.side_effect = lambda pairs: [float(i + 1) for i in range(len(pairs))]
     factory = Mock(return_value=model)
     monkeypatch.setitem(sys.modules, "sentence_transformers", SimpleNamespace(CrossEncoder=factory))
     runtime = server.CrossEncoderRuntime("model-id", max_pairs=20, max_pair_chars=12000, **options)
@@ -24,7 +24,7 @@ def test_loader_preserves_model_identity_and_warmups(monkeypatch, options, expec
     assert runtime.model_name == "model-id"
     assert model.predict.call_count == 3
     assert all(len(call.args[0]) == 3 for call in model.predict.call_args_list)
-    assert runtime.score_pairs((("query", "passage"),)) == (1.0, 2.0, 3.0)
+    assert runtime.score_pairs((("query", "passage"),)) == (1.0,)
 
 
 @pytest.mark.parametrize("flag, expected", [([], False), (["--local-files-only"], True)])
