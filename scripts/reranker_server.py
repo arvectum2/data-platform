@@ -15,6 +15,7 @@ class CrossEncoderRuntime:
         *,
         max_pairs: int,
         max_pair_chars: int,
+        local_files_only: bool = False,
     ) -> None:
         from sentence_transformers import CrossEncoder
 
@@ -22,7 +23,7 @@ class CrossEncoderRuntime:
         self.max_pairs = max_pairs
         self.max_pair_chars = max_pair_chars
         self._lock = threading.Lock()
-        self._model = CrossEncoder(model_name)
+        self._model = CrossEncoder(model_name, local_files_only=local_files_only)
 
         # Warm the lazy torch/Metal execution path with the production batch shape
         # before opening the listening socket. A one-pair warmup leaves the first
@@ -139,6 +140,8 @@ def main() -> int:
         description="Local localhost-only cross-encoder scoring sidecar."
     )
     parser.add_argument("--model", required=True)
+    parser.add_argument("--local-files-only", action="store_true",
+                        help="Load the model from the existing local cache only.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8091)
     parser.add_argument("--max-pairs", type=int, default=20)
@@ -157,6 +160,7 @@ def main() -> int:
         args.model,
         max_pairs=args.max_pairs,
         max_pair_chars=args.max_pair_chars,
+        local_files_only=args.local_files_only,
     )
     server = ThreadingHTTPServer(
         (args.host, args.port),
