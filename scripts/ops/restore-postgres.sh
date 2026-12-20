@@ -83,7 +83,16 @@ if [ "$TARGET_DB" = "$SOURCE_DB" ] && [ "$ALLOW_PRODUCTION" -ne 1 ]; then
   exit 1
 fi
 
-EXISTS="$("$DOCKER" exec "$CONTAINER" psql -U "$PGUSER" -d "$PGROOTDB" -Atqc "SELECT 1 FROM pg_database WHERE datname = '${TARGET_DB//\'/\'\'}'" || true)"
+if ! EXISTS="$("$DOCKER" exec "$CONTAINER" psql -U "$PGUSER" -d "$PGROOTDB" -X -v ON_ERROR_STOP=1 -Atqc "SELECT 1 FROM pg_database WHERE datname = '${TARGET_DB//\'/\'\'}'")"; then
+  echo "could not verify target database existence; no restore changes attempted" >&2
+  exit 1
+fi
+case "$EXISTS" in
+  ""|1) ;;
+  *)
+    echo "unexpected target database existence result; no restore changes attempted" >&2
+    exit 1 ;;
+esac
 if [ "$EXISTS" = "1" ]; then
   if [ "$REPLACE" -ne 1 ]; then
     echo "target database already exists; use --replace: $TARGET_DB" >&2
@@ -100,13 +109,22 @@ if ! cat "$BACKUP" | "$DOCKER" exec -i "$CONTAINER" pg_restore   -U "$PGUSER"   
   exit 1
 fi
 
-COUNTS="$("$DOCKER" exec "$CONTAINER" psql -U "$PGUSER" -d "$TARGET_DB" -AtF ',' -c   "SELECT
+if ! COUNTS="$("$DOCKER" exec "$CONTAINER" psql -U "$PGUSER" -d "$TARGET_DB" -X -v ON_ERROR_STOP=1 -AtF ',' -c   "SELECT
      (SELECT count(*) FROM dp_collections),
      (SELECT count(*) FROM dp_resources),
      (SELECT count(*) FROM dp_documents),
      (SELECT count(*) FROM dp_chunks),
      (SELECT count(*) FROM dp_chunk_embeddings),
-     (SELECT count(*) FROM dp_pipeline_runs);")"
+     (SELECT count(*) FROM dp_pipeline_runs);")"; then
+  echo "restore verification failed: could not read six validation counts; target preserved for inspection" >&2
+  exit 1
+fi
+
+COUNTS_PATTERN='^(0|[1-9][0-9]*)(,(0|[1-9][0-9]*)){5}$'
+if ! [[ "$COUNTS" =~ $COUNTS_PATTERN ]]; then
+  echo "restore verification failed: expected six nonnegative counts; target preserved for inspection" >&2
+  exit 1
+fi
 
 echo "RESTORED_DB=$TARGET_DB"
 echo "SHA256=$ACTUAL_SHA"
