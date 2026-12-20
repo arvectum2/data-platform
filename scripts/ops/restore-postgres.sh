@@ -83,7 +83,16 @@ if [ "$TARGET_DB" = "$SOURCE_DB" ] && [ "$ALLOW_PRODUCTION" -ne 1 ]; then
   exit 1
 fi
 
-EXISTS="$("$DOCKER" exec "$CONTAINER" psql -U "$PGUSER" -d "$PGROOTDB" -Atqc "SELECT 1 FROM pg_database WHERE datname = '${TARGET_DB//\'/\'\'}'" || true)"
+if ! EXISTS="$("$DOCKER" exec "$CONTAINER" psql -U "$PGUSER" -d "$PGROOTDB" -X -v ON_ERROR_STOP=1 -Atqc "SELECT 1 FROM pg_database WHERE datname = '${TARGET_DB//\'/\'\'}'")"; then
+  echo "could not verify target database existence; no restore changes attempted" >&2
+  exit 1
+fi
+case "$EXISTS" in
+  ""|1) ;;
+  *)
+    echo "unexpected target database existence result; no restore changes attempted" >&2
+    exit 1 ;;
+esac
 if [ "$EXISTS" = "1" ]; then
   if [ "$REPLACE" -ne 1 ]; then
     echo "target database already exists; use --replace: $TARGET_DB" >&2

@@ -35,8 +35,14 @@ assert tail[0]=="fixture_container"
 tool=tail[1]
 if tool=="psql":
     if "FROM pg_database" in tail[-1]:
-        if os.environ["FIXTURE_EXISTS"]=="yes":
+        if os.environ["FIXTURE_EXISTENCE_MODE"] == "error":
+            raise SystemExit(7)
+        if os.environ["FIXTURE_EXISTENCE_MODE"] == "unexpected":
+            print("fixture probe unavailable")
+        elif os.environ["FIXTURE_EXISTS"]=="yes":
             print("1")
+    elif "pg_terminate_backend" in tail[-1]:
+        assert "fixture_target" in tail[-1]
     elif "count(*) FROM dp_" in tail[-1]:
         if os.environ["FIXTURE_COUNTS_FAIL"] == "yes":
             raise SystemExit(6)
@@ -111,6 +117,8 @@ class RestoreGuards(unittest.TestCase):
         bad_restore: bool = False,
         counts: str = "2,3,4,5,6,7",
         bad_counts: bool = False,
+        existence_mode: str = "ok",
+        replace_confirmed: bool = False,
     ) -> subprocess.CompletedProcess[str]:
         env = {
             "PATH": f"{self.tmp}{os.pathsep}{os.defpath}",
@@ -122,6 +130,7 @@ class RestoreGuards(unittest.TestCase):
             "FIXTURE_RESTORE_FAIL": "yes" if bad_restore else "no",
             "FIXTURE_COUNTS": counts,
             "FIXTURE_COUNTS_FAIL": "yes" if bad_counts else "no",
+            "FIXTURE_EXISTENCE_MODE": existence_mode,
         }
         return subprocess.run(
             [
@@ -133,6 +142,7 @@ class RestoreGuards(unittest.TestCase):
                 str(self.dump),
                 "--target-db",
                 target,
+                *(["--replace"] if replace_confirmed else []),
             ],
             cwd=self.tmp,
             env=env,
@@ -225,6 +235,27 @@ class RestoreGuards(unittest.TestCase):
         result = self.run_restore(counts="0,0,0,0,0,0")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("COUNTS=0,0,0,0,0,0", result.stdout)
+
+
+    def test_failed_existence_probe_must_stop_before_any_target_mutation(self) -> None:
+        result = self.run_restore(existence_mode="error")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("could not verify target database existence", result.stderr)
+        self.assertEqual(self.tools(), ["psql"])
+        self.assertNotIn("RESTORED_DB=", result.stdout)
+
+    def test_unexpected_existence_probe_result_must_stop_before_mutation(self) -> None:
+        result = self.run_restore(existence_mode="unexpected")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("unexpected target database existence result", result.stderr)
+        self.assertEqual(self.tools(), ["psql"])
+        self.assertNotIn("RESTORED_DB=", result.stdout)
+
+    def test_successful_explicit_replace_preserves_existing_procedure(self) -> None:
+        result = self.run_restore(exists=True, replace_confirmed=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.tools(), ["psql", "psql", "dropdb", "createdb", "pg_restore", "psql"])
+        self.assertIn("RESTORED_DB=fixture_target", result.stdout)
 
 
 if __name__ == "__main__":
