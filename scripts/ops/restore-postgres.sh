@@ -100,13 +100,22 @@ if ! cat "$BACKUP" | "$DOCKER" exec -i "$CONTAINER" pg_restore   -U "$PGUSER"   
   exit 1
 fi
 
-COUNTS="$("$DOCKER" exec "$CONTAINER" psql -U "$PGUSER" -d "$TARGET_DB" -AtF ',' -c   "SELECT
+if ! COUNTS="$("$DOCKER" exec "$CONTAINER" psql -U "$PGUSER" -d "$TARGET_DB" -X -v ON_ERROR_STOP=1 -AtF ',' -c   "SELECT
      (SELECT count(*) FROM dp_collections),
      (SELECT count(*) FROM dp_resources),
      (SELECT count(*) FROM dp_documents),
      (SELECT count(*) FROM dp_chunks),
      (SELECT count(*) FROM dp_chunk_embeddings),
-     (SELECT count(*) FROM dp_pipeline_runs);")"
+     (SELECT count(*) FROM dp_pipeline_runs);")"; then
+  echo "restore verification failed: could not read six validation counts; target preserved for inspection" >&2
+  exit 1
+fi
+
+COUNTS_PATTERN='^(0|[1-9][0-9]*)(,(0|[1-9][0-9]*)){5}$'
+if ! [[ "$COUNTS" =~ $COUNTS_PATTERN ]]; then
+  echo "restore verification failed: expected six nonnegative counts; target preserved for inspection" >&2
+  exit 1
+fi
 
 echo "RESTORED_DB=$TARGET_DB"
 echo "SHA256=$ACTUAL_SHA"
