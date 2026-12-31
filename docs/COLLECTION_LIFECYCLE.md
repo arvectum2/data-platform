@@ -46,3 +46,42 @@ rules cascade collection-owned data. Cross-collection entity references use
 SET NULL rather than deleting shared canonical entities.
 
 These controls are additive to the existing memory-specific deletion boundary.
+
+## Consumer structured collection generation
+
+The existing authenticated structured export is a read-side contract for
+record-only collections (not procurement-specific, and not an alternate
+registry). SDK 0.5 exposes:
+- `GET /v1/consumer/collections/{collection_id}/export/manifest`: within one
+  read-only repeatable-read PostgreSQL snapshot, publish
+  `structured_collection_generation_v1` with exact collection ID, ordered
+  unique resource IDs + SHA-256 pins and the generation SHA-256.
+- `POST /v1/consumer/collections/{collection_id}/export/batch`: retrieve
+  at most 100 selected pins in manifest order; exact returned resource
+  identity and canonical digest must match the request. Both calls retain
+  existing authenticated consumer and collection/tenant enforcement.
+
+The manifest verifies full pagination **of that collection snapshot only**:
+every page's collection, content flag, exact offset/limit, stable bounded
+total, page length and continuation are coherent; resource IDs are valid
+and unique across the generation. Preserve database canonical ordering;
+do not re-sort IDs under a different collation. Contradictory metadata,
+duplicate identities or a changed selection is a 409 generation change
+with no partial manifest. Batch checks the same projection before matching
+pins. Consumers must not mark a batch or partial read as a complete export.
+
+TA and AMC may reuse this existing neutral identity/provenance contract for
+an already admitted source collection after appropriate qualification.
+There is deliberately no external market/source coverage field in this
+schema. An empty collection, a valid manifest and a fully received export
+do not establish that an external source, publication window, procurement
+law or all regions were observed. TA retains authoritative source/edition,
+lot aliases, collection-window receipts, coverage/unknown and owner
+decision semantics. No new source call, DB, scheduler, schema or registry
+write is introduced by this page integrity check.
+
+Source-only synthetic HTTP replay tests exercise exact generation/batch,
+empty snapshot, duplicates, contradictory totals/continuation/scope,
+malformed identities and authenticated fixture denial. The real PostgreSQL
+ACL/snapshot gate remains its earlier separate contract; no actual
+production source or live DB is exercised here.
