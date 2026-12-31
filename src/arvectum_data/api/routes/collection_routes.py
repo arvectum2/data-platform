@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import (
     APIRouter,
     Depends,
+    Header,
 )
 
 from ..schemas import (
@@ -13,6 +14,9 @@ from ..schemas import (
     CollectionResponse,
     CollectionRetentionPruneResponse,
     CollectionStatsResponse,
+    StructuredExportManifest,
+    StructuredExportBatchRequest,
+    StructuredExportBatchResponse,
 )
 
 from .context import RouteContext
@@ -93,6 +97,43 @@ def register_collection_routes(router: APIRouter, context: RouteContext) -> None
                 include_content=include_content,
                 offset=offset,
                 limit=limit,
+            )
+        except Exception as exc:
+            raise map_service_error(exc) from exc
+
+    @router.get(
+        "/consumer/collections/{collection_id}/export/manifest",
+        response_model=StructuredExportManifest,
+        tags=["collections"],
+    )
+    def consumer_export_manifest(
+        collection_id: str,
+        x_arvectum_consumer: str | None = Header(default=None),
+        x_arvectum_consumer_key: str | None = Header(default=None),
+        runtime_service=Depends(runtime),
+    ):
+        consumer = context.require_consumer_identity(x_arvectum_consumer, x_arvectum_consumer_key)
+        try:
+            return runtime_service.structured_export_manifest(collection_id, consumer=consumer)
+        except Exception as exc:
+            raise map_service_error(exc) from exc
+
+    @router.post(
+        "/consumer/collections/{collection_id}/export/batch",
+        response_model=StructuredExportBatchResponse,
+        tags=["collections"],
+    )
+    def consumer_export_batch(
+        collection_id: str,
+        payload: StructuredExportBatchRequest,
+        x_arvectum_consumer: str | None = Header(default=None),
+        x_arvectum_consumer_key: str | None = Header(default=None),
+        runtime_service=Depends(runtime),
+    ):
+        consumer = context.require_consumer_identity(x_arvectum_consumer, x_arvectum_consumer_key)
+        try:
+            return runtime_service.structured_export_batch(
+                collection_id, consumer=consumer, pins=[pin.model_dump() for pin in payload.resources],
             )
         except Exception as exc:
             raise map_service_error(exc) from exc

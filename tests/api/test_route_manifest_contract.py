@@ -31,4 +31,5 @@ def test_openapi_path_method_tag_and_status_contract_is_stable():
                 "response_status": sorted(operation.get("responses", {})),
             }
     assert actual == expected
-    assert len(actual) == 58  # additive: async intake, status/cancel, queue support
+    assert len(actual) == 60  # old 58 paths + structured consumer manifest and batch
+    assert sum(map(len, actual.values())) == 68

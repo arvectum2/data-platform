@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 from typing import Any, Self, cast
+import hashlib
+import json
+import re
+from urllib.parse import quote
 
 import httpx
 
@@ -57,6 +61,44 @@ class DataPlatformRateLimitError(DataPlatformError):
 
 class DataPlatformConflictError(DataPlatformError):
     """Request conflicts with current platform state (409)."""
+
+
+def _structured_digest(value: Any) -> str:
+    try:
+        data = json.dumps(
+            value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
+        return hashlib.sha256(data).hexdigest()
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise DataPlatformError("invalid structured JSON") from exc
+
+
+def _structured_path(collection_id: str, suffix: str) -> str:
+    if not isinstance(collection_id, str) or not re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", collection_id
+    ):
+        raise ValueError("invalid collection ID")
+    return f"/v1/consumer/collections/{quote(collection_id, safe='')}/export/{suffix}"
+
+
+def _validate_structured_pins(pins: Any, maximum: int) -> None:
+    if not isinstance(pins, list) or len(pins) > maximum:
+        raise DataPlatformError("invalid structured pin count")
+    ids = []
+    for pin in pins:
+        if not isinstance(pin, dict) or set(pin) != {"resource_id", "sha256"}:
+            raise DataPlatformError("invalid structured pin")
+        rid, digest = pin["resource_id"], pin["sha256"]
+        if (
+            not isinstance(rid, str)
+            or not 1 <= len(rid) <= 64
+            or not isinstance(digest, str)
+            or not re.fullmatch("[0-9a-f]{64}", digest)
+        ):
+            raise DataPlatformError("invalid structured pin")
+        ids.append(rid)
+    if len(set(ids)) != len(ids):
+        raise DataPlatformError("duplicate structured pins")
 
 
 class DataPlatformClient:
@@ -150,7 +192,8 @@ class DataPlatformClient:
         return cast(dict[str, Any], self.request_json("GET", "/health"))
 
     def contract(self) -> ConsumerContract:
-        return cast(ConsumerContract, self.request_json("GET", "/v1/contract"))
+        headers = self._consumer_headers_required() if self._consumer and self._consumer_key else {}
+        return cast(ConsumerContract, self.request_json("GET", "/v1/contract", headers=headers))
 
     def require_contract(self, major: int = 1) -> ConsumerContract:
         contract = self.contract()
@@ -201,6 +244,58 @@ class DataPlatformClient:
         if response.status_code == 404:
             return False
         raise self._error(response, "GET", path)
+
+    def structured_export_manifest(self, collection_id: str) -> dict[str, Any]:
+        """Return verified manifest, not a claim that the complete export has been received."""
+        result = self.request_json(
+            "GET",
+            _structured_path(collection_id, "manifest"),
+            headers=self._consumer_headers_required(),
+        )
+        if (
+            not isinstance(result, dict)
+            or set(result) != {"schema", "collection_id", "generation", "resources"}
+            or result["schema"] != "structured_collection_generation_v1"
+            or result["collection_id"] != collection_id
+        ):
+            raise DataPlatformError("invalid generation manifest")
+        _validate_structured_pins(result["resources"], 10_000)
+        if result["generation"] != _structured_digest(
+            {k: v for k, v in result.items() if k != "generation"}
+        ):
+            raise DataPlatformError("generation digest mismatch")
+        return result
+
+    def structured_export_batch(
+        self, collection_id: str, pins: list[dict[str, str]]
+    ) -> list[dict[str, Any]]:
+        """Read a bounded batch in manifest order; verify identity and digest before returning rows."""
+        _validate_structured_pins(pins, 100)
+        if not pins:
+            raise ValueError("empty batch")
+        expected = [dict(pin) for pin in pins]
+        result = self.request_json(
+            "POST",
+            _structured_path(collection_id, "batch"),
+            headers=self._consumer_headers_required(),
+            json={"resources": expected},
+        )
+        if (
+            not isinstance(result, dict)
+            or set(result) != {"collection_id", "resources"}
+            or result["collection_id"] != collection_id
+            or not isinstance(result["resources"], list)
+        ):
+            raise DataPlatformError("invalid batch response")
+        rows = result["resources"]
+        if len(rows) != len(expected) or any(
+            not isinstance(row, dict)
+            or row.get("resource_id") != pin["resource_id"]
+            or _structured_digest(row) != pin["sha256"]
+            for row, pin in zip(rows, expected)
+        ):
+            raise DataPlatformError("batch integrity mismatch")
+        return rows
 
     def collection_stats(self, collection_id: str) -> CollectionStats:
         return cast(

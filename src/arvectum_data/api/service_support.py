@@ -29,6 +29,10 @@ class CollectionAccessDenied(PermissionError):
     pass
 
 
+class CollectionGenerationChanged(ValueError):
+    pass
+
+
 class TenantQuotaExceeded(RuntimeError):
     pass
 

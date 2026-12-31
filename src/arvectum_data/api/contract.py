@@ -5,6 +5,7 @@ CONSUMER_CONTRACT_VERSION = "1.0"
 CONSUMER_CONTRACT_CAPABILITIES = (
     "collections",
     "collection_lifecycle",
+    "structured_collection_export_v1",
     "managed_consumer_keys",
     "connector_credentials",
     "authenticated_connectors",
