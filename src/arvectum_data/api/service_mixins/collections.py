@@ -77,6 +77,40 @@ def _structured_pin(resource) -> dict[str, str]:
     return {"resource_id": resource["resource_id"], "sha256": _structured_digest(resource)}
 
 
+def _structured_page_ids(
+    page: dict[str, Any], *, collection_id: str, offset: int, limit: int,
+    expected_total: int | None,
+) -> tuple[list[str], int]:
+    """Validate the existing internal snapshot projection, not source coverage."""
+    if not isinstance(page, dict):
+        raise CollectionGenerationChanged(collection_id)
+    collection = page.get("collection")
+    total = page.get("total_resources")
+    resources = page.get("resources")
+    if (
+        not isinstance(collection, dict)
+        or collection.get("collection_id") != collection_id
+        or page.get("include_content") is not True
+        or type(page.get("offset")) is not int or page["offset"] != offset
+        or type(page.get("limit")) is not int or page["limit"] != limit
+        or type(total) is not int or not offset <= total <= STRUCTURED_EXPORT_MAX_RESOURCES
+        or (expected_total is not None and expected_total != total)
+        or not isinstance(resources, list)
+        or len(resources) != min(limit, total - offset)
+        or page.get("has_more") is not (offset + len(resources) < total)
+    ):
+        raise CollectionGenerationChanged(collection_id)
+    ids = []
+    for row in resources:
+        rid = row.get("resource_id") if isinstance(row, dict) else None
+        if not isinstance(rid, str) or not 1 <= len(rid) <= 64:
+            raise CollectionGenerationChanged(collection_id)
+        ids.append(rid)
+    if len(set(ids)) != len(ids):
+        raise CollectionGenerationChanged(collection_id)
+    return ids, total
+
+
 class CollectionServiceMixin:
     def create_collection(
         self,
@@ -350,6 +384,8 @@ class CollectionServiceMixin:
 
     def structured_export_manifest(self, collection_id: str, *, consumer: str) -> dict[str, Any]:
         pins = []
+        seen_ids: set[str] = set()
+        expected_total = None
         deadline = time.monotonic() + STRUCTURED_EXPORT_MAX_SECONDS
         offset = 0
         with self._structured_export_snapshot(deadline) as session:
@@ -361,6 +397,13 @@ class CollectionServiceMixin:
                     offset=offset, limit=STRUCTURED_EXPORT_PAGE_SIZE,
                 )
                 _remaining_export_ms(deadline)
+                page_ids, expected_total = _structured_page_ids(
+                    page, collection_id=collection_id, offset=offset,
+                    limit=STRUCTURED_EXPORT_PAGE_SIZE, expected_total=expected_total,
+                )
+                if seen_ids.intersection(page_ids):
+                    raise CollectionGenerationChanged(collection_id)
+                seen_ids.update(page_ids)
                 encoded = _structured_wire_bytes(page["resources"])
                 if len(encoded) > STRUCTURED_EXPORT_MAX_PAGE_BYTES:
                     raise ValueError("structured export page limit exceeded")
@@ -371,7 +414,7 @@ class CollectionServiceMixin:
                     break
                 if not page["resources"]:
                     raise CollectionGenerationChanged(collection_id)
-            if offset != page["total_resources"] or time.monotonic() > deadline:
+            if offset != expected_total or len(seen_ids) != expected_total or time.monotonic() > deadline:
                 raise CollectionGenerationChanged(collection_id)
         value = {
             "schema": "structured_collection_generation_v1",
@@ -393,6 +436,10 @@ class CollectionServiceMixin:
                 offset=0, limit=len(ids), resource_ids=ids,
             )
             _remaining_export_ms(deadline)
+            _structured_page_ids(
+                page, collection_id=collection_id, offset=0,
+                limit=len(ids), expected_total=len(ids),
+            )
             data = _structured_wire_bytes(page["resources"])
             if len(data) > STRUCTURED_EXPORT_MAX_PAGE_BYTES:
                 raise ValueError("structured export page limit exceeded")
