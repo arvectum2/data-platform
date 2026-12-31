@@ -17,14 +17,12 @@ from arvectum_data.api.app import create_app
 from arvectum_data.api.config import Settings
 from arvectum_data.api.service import DataPlatformService
 from arvectum_data.api.service_mixins import collections
-from arvectum_data.connectors.sibur import storage
 from arvectum_data.storage.postgres.models import (
     CollectionRow,
     DataRecordRow,
     ProvenanceRow,
     ResourceRow,
 )
-from test_sibur_g import raw
 
 pytestmark = pytest.mark.postgres
 HEADERS = {"X-Arvectum-Consumer": "ta", "X-Arvectum-Consumer-Key": "fixture-ta"}
@@ -37,6 +35,32 @@ def digest(value):
             value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
         ).encode()
     ).hexdigest()
+
+
+def stage_record_fixture(session, collection_id, title):
+    # The legacy ec6 server has no later SIBUR connector. Exercise exactly
+    # its native record-only resources, records and provenance with synthetic
+    # identity and no acquisition, avoiding a new product dependency.
+    content_hash = digest({"title": title})
+    rid = digest([collection_id, content_hash])
+    record_id = digest([rid, "fixture"])
+    session.add(ResourceRow(
+        resource_id=rid, collection_id=collection_id,
+        source_type="synthetic_record_only", canonical_uri="urn:fixture:" + rid,
+        content_hash=content_hash, status="ready", metadata_json={"fixture": True},
+    ))
+    session.flush()
+    session.add(DataRecordRow(
+        record_id=record_id, resource_id=rid, record_type="source_observation",
+        data_json={"title": title}, revision=1, review_status="unreviewed",
+        metadata_json={"fixture": True},
+    ))
+    session.flush()
+    session.add(ProvenanceRow(
+        resource_id=rid, record_id=record_id, source_ref="urn:fixture:" + rid,
+        metadata_json={"fixture": True},
+    ))
+    session.flush()
 
 
 @pytest.fixture
@@ -72,7 +96,7 @@ def platform(monkeypatch):
             )
         session.flush()
         for i in range(3):
-            storage.stage_page(session, ids["allowed"], "dp", raw(1, title=f"Synthetic {i}"), 1)
+            stage_record_fixture(session, ids["allowed"], f"Synthetic {i}")
     cfg = Settings(
         _env_file=None,
         environment="test",
@@ -161,7 +185,7 @@ def test_repeatable_read_manifest(platform, monkeypatch):
         calls.append(kw["offset"])
         if len(calls) == 1:
             with factory.begin() as writer:
-                storage.stage_page(writer, cid, "dp", raw(1, title="Concurrent insert"), 1)
+                stage_record_fixture(writer, cid, "Concurrent insert")
         return result
 
     with monkeypatch.context() as patch:
