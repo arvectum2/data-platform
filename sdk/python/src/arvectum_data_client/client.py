@@ -101,6 +101,23 @@ def _validate_structured_pins(pins: Any, maximum: int) -> None:
         raise DataPlatformError("duplicate structured pins")
 
 
+def _document_metadata(collection_id: str, title: str, canonical_uri: str, *,
+                       canonical_uri_first: bool = False) -> dict[str, str]:
+    # Retain the established multipart field order for each API route.
+    if canonical_uri_first:
+        return {"collection_id": collection_id, "canonical_uri": canonical_uri, "title": title}
+    return {"collection_id": collection_id, "title": title, "canonical_uri": canonical_uri}
+
+
+def _ingest_document_metadata(collection_id: str, title: str, canonical_uri: str,
+                              pre_chunked: bool, *, canonical_uri_first: bool = False) -> dict[str, str]:
+    return {
+        **_document_metadata(collection_id, title, canonical_uri,
+                             canonical_uri_first=canonical_uri_first),
+        "pre_chunked": "true" if pre_chunked else "false",
+    }
+
+
 class DataPlatformClient:
     def __init__(
         self,
@@ -326,9 +343,7 @@ class DataPlatformClient:
                 "POST",
                 "/v1/process/document",
                 data={
-                    "collection_id": collection_id,
-                    "title": title,
-                    "canonical_uri": canonical_uri,
+                    **_document_metadata(collection_id, title, canonical_uri),
                     "chunk_size_chars": str(chunk_size_chars),
                     "overlap_chars": str(overlap_chars),
                     "min_chunk_chars": str(min_chunk_chars),
@@ -354,12 +369,7 @@ class DataPlatformClient:
             self.request_json(
                 "POST",
                 "/v1/ingest/document",
-                data={
-                    "collection_id": collection_id,
-                    "title": title,
-                    "canonical_uri": canonical_uri,
-                    "pre_chunked": "true" if pre_chunked else "false",
-                },
+                data=_ingest_document_metadata(collection_id, title, canonical_uri, pre_chunked),
                 files={"file": (filename, content, content_type)},
             ),
         )
@@ -404,12 +414,9 @@ class DataPlatformClient:
             "POST",
             path,
             headers={"Idempotency-Key": idempotency_key},
-            data={
-                "collection_id": collection_id,
-                "canonical_uri": canonical_uri,
-                "title": title,
-                "pre_chunked": "true" if pre_chunked else "false",
-            },
+            data=_ingest_document_metadata(
+                collection_id, title, canonical_uri, pre_chunked, canonical_uri_first=True
+            ),
             files={"file": (filename, content, content_type)},
         )
         if response.status_code != 202:

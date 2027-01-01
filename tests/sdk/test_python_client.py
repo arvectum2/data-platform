@@ -493,3 +493,41 @@ def test_async_sdk_refuses_non_202_admission(status: int) -> None:
             filename="sample.txt",
             idempotency_key="valid-key-000000",
         )
+
+
+def test_document_multipart_metadata_preserves_each_route_contract() -> None:
+    from email import policy
+    from email.parser import BytesParser
+
+    observed = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        envelope = ("Content-Type: " + request.headers["Content-Type"] + "\r\n\r\n").encode()
+        parts = list(BytesParser(policy=policy.default).parsebytes(envelope + request.read()).iter_parts())
+        fields = [(part.get_param("name", header="content-disposition"), part.get_payload(decode=True))
+                  for part in parts[:-1]]
+        upload = parts[-1]
+        assert upload.get_param("name", header="content-disposition") == "file"
+        assert upload.get_filename() == "evidence.txt"
+        assert upload.get_content_type() == "text/plain"
+        assert upload.get_payload(decode=True) == b"fixture content"
+        observed.append((request.url.path, fields))
+        if request.url.path == "/v1/ingest/jobs":
+            return httpx.Response(202, json={"job_id": "fixture-job", "collection_id": "fixture:docs",
+                "status": "queued", "attempts": 0, "created_at": "2026-01-01T00:00:00Z",
+                "completed_at": None, "result": None})
+        return httpx.Response(200, json={})
+
+    client = _client(handler)
+    document = dict(collection_id="fixture:docs", title="Title", canonical_uri="fixture://doc",
+                    content=b"fixture content", filename="evidence.txt", content_type="text/plain")
+    client.process_document(**document, chunk_size_chars=100, overlap_chars=10, min_chunk_chars=5, max_chars=500)
+    client.ingest_document_bytes(**document, pre_chunked=False)
+    client.enqueue_ingest_document_bytes(**document, pre_chunked=True, idempotency_key="synthetic-fixture")
+    base = [("collection_id", b"fixture:docs"), ("title", b"Title"), ("canonical_uri", b"fixture://doc")]
+    assert observed == [
+        ("/v1/process/document", base + [("chunk_size_chars", b"100"), ("overlap_chars", b"10"),
+                                         ("min_chunk_chars", b"5"), ("max_chars", b"500")]),
+        ("/v1/ingest/document", base + [("pre_chunked", b"false")]),
+        ("/v1/ingest/jobs", [base[0], base[2], base[1], ("pre_chunked", b"true")]),
+    ]
